@@ -1,0 +1,18 @@
+import { Part, ell, mir, shade } from './brush'
+import type { Rig } from './animals/kit'
+import type { Rng } from '../engine/rng'
+/** Accessoires passen sich an Hals- und Kopfmaße der jeweiligen Tierzeichnung an. */
+export function accessory(id: string, R: Rig, r: Rng): Part[] {
+  const n = R.neck, c = R.crown, N = (role = 'body') => new Part(role, n.x, n.y, r).o(n.x, n.y), C = () => new Part('head', c.x, c.y, r).o(c.x, c.y), w = Math.max(14, n.w), q = Math.max(12, c.w), ink = '#232019'
+  switch (id) {
+    case 'tuch': { const p = N(); p.blob([[-w * 1.06, -6], [0, 5], [w * 1.06, -6], [w * 1.08, 7], [w * .5, 18], [w * .12, 36 * w / 40 + 8], [-w * .3, 19], [-w * 1.08, 8]], '#8ea1ae').line([[-w * .7, 6], [-w * .1, 13]], 1.8, ink, { clip: true }).line([[w * .2, 15], [w * .75, 4]], 1.8, ink, { clip: true }).ticks(0, 8, w, 14, 10, '#f4e4cf', { len: 3 }); return [p] }
+    case 'schleife': { const p = N(), s = w / 30; for (const d of [-1, 1]) p.blob([[0, 4], [d * 18 * s, -7 * s], [d * 26 * s, 4], [d * 18 * s, 16 * s]], '#82917d').line([[d * 6 * s, 4], [d * 17 * s, 3]], 1.5, ink, { clip: true }); p.blob(ell(0, 4, 6 * s, 6 * s, 8), shade('#82917d', -.15)); return [p] }
+    case 'glocke': { const p = N(), s = Math.min(1.4, w / 30); p.line([[-w, -4], [0, 8], [w, -4]], 6, '#7c8b77').blob(ell(0, 17 * s, 9 * s, 9 * s, 9), '#b8a98a', { rough: 1 }).line([[-6 * s, 18 * s], [6 * s, 18 * s]], 1.6, ink).line([[0, 19 * s], [0, 25 * s]], 1.6, ink); return [p] }
+    case 'muetze': { const p = C(); p.blob([[-q * 1.02, 12], [-q * .92, -q * .5], [-q * .3, -q * 1.02], [q * .35, -q], [q * .94, -q * .46], [q * 1.02, 12], [0, 6]], '#7c8b77', { rough: 1.8 }); for (let i = -4; i <= 4; i++) p.line([[i * q * .22, 8], [i * q * .16, -q * .9]], 1.4, '#5d6a59', { clip: true, a: .7 }); p.blob([[-q * 1.1, 15], [-q * 1.06, 0], [0, -6], [q * 1.06, 0], [q * 1.1, 15], [0, 9]], '#efe6d2').fur(ell(0, -q * 1.1, q * .26, q * .26, 8), '#efe6d2', { len: 5, down: 0, gap: 3 }).blob(ell(0, -q * 1.1, q * .26, q * .26, 8), '#efe6d2'); return [p] }
+    case 'strohhut': { const p = C(); p.blob(ell(0, 4, q * 1.75, q * .4, 12), '#d3c8ae', { rough: 2 }).ticks(0, 4, q * 1.6, q * .35, 26, '#9d9176', { ang: .1, len: 10, fan: 0 }).blob(mir([[0, -q * .82], [q * .6, -q * .76], [q * .82, 2], [0, 8]]), '#dbd2bb').line([[-q * .8, -3], [0, 3], [q * .8, -3]], 7, '#8ea1ae', { clip: true }).ticks(0, -q * .4, q * .7, q * .4, 12, '#9d9176', { ang: .1, fan: 0 }); return [p] }
+    case 'kranz': { const p = C(); p.line([[-q, 9], [-q * .5, -3], [0, -6], [q * .5, -3], [q, 9]], 5, '#59643f'); for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = t * q, y = t * t * 14 - 6; if (i % 2) p.blob(ell(x, y - 2, 6, 4, 7), '#7f8a5c', { rough: 1 }); else { const col = ['#f3ead6', '#8ea1ae', '#c9bd9d'][i / 2 % 3]; p.blob(ell(x, y, 7.5, 7, 8), col, { rough: 1.8 }).blob(ell(x, y, 2.4, 2.4, 6), ink, { rough: .4 }) } } return [p] }
+    case 'krone': { const p = C(); p.blob([[-q * .8, 8], [-q * .9, -q * .75], [-q * .42, -q * .3], [0, -q * .95], [q * .42, -q * .3], [q * .9, -q * .75], [q * .8, 8], [0, 12]], '#c4b694', { rough: 1 }).ticks(0, -4, q * .8, 14, 10, '#8d8168', { len: 5 }).blob(ell(0, 0, 4, 4, 7), '#8ea1ae', { rough: .6 }); return [p] }
+    case 'brille': { if (!R.eyes.length) return []; const p = new Part('head', 0, 0, r); for (const e of R.eyes) p.line(ell(e.x, e.y, e.r * 2.5, e.r * 2.5, 12), 2.2, ink, { closed: true }); if (R.eyes.length > 1) { const [a, b] = R.eyes; p.line([[a.x + a.r * 2.5, a.y], [b.x - b.r * 2.5, b.y]], 2.2, ink) } else { const e = R.eyes[0]; p.line([[e.x - e.r * 2.5, e.y], [e.x - e.r * 2.5 - 20, e.y - 5]], 2.2, ink) } return [p] }
+  }
+  return []
+}

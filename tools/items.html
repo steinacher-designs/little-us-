@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf8><body style="margin:0"><canvas id=c></canvas><script type=module>
+import {itemSprite} from '/src/art/items.ts';import {ITEMS} from '/src/config/items.ts'
+const c=document.getElementById('c'),n=12,W=115;c.width=n*W;c.height=Math.ceil(ITEMS.length/n)*W;const x=c.getContext('2d');x.fillStyle='#d5d3c2';x.fillRect(0,0,9999,9999)
+ITEMS.forEach((it,i)=>{const s=itemSprite(it.id);if(!s){console.log('MISSING',it.id);return}const k=Math.min(100/s.w,100/s.h);x.drawImage(s.img,i%n*W+W/2-s.w*k/2,Math.floor(i/n)*W+W/2-s.h*k/2,s.w*k,s.h*k)});document.title='ok'
+</script>

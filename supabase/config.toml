@@ -1,0 +1,3 @@
+project_id = "little-us"
+[functions.notify]
+verify_jwt = false   # die Funktion prüft Anmeldung bzw. Cron-Geheimnis selbst

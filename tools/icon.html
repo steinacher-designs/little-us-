@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><style>@font-face{font-family:DMS;src:url(/src/assets/dmsans.woff2);font-weight:100 1000}body{margin:0;font:600 20px DMS}</style><span>little us.</span><canvas id=c></canvas><script type=module>
+const q=new URLSearchParams(location.search),W=+q.get('w'),H=+(q.get('h')||W),m=+(q.get('m')||0),c=document.getElementById('c');await document.fonts.load('600 40px DMS');c.width=W;c.height=H;const x=c.getContext('2d')
+if(q.get('h')){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#a9b9bf');g.addColorStop(.62,'#8b9d7f');g.addColorStop(1,'#6f8262');x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle='#f1efe7';x.letterSpacing=`${-W*.0045}px`;x.font=`600 ${W*.1}px DMS`;x.textAlign='center';x.fillText('little us.',W/2,H*.5)}
+else{ // bewusst schlicht: Fläche, Kopf, zwei Augen, Nase
+x.fillStyle='#7f9170';x.fillRect(0,0,W,W);x.translate(W/2,W/2);x.scale(W/512*(1-m*.16),W/512*(1-m*.16));x.fillStyle='#f1efe7'
+x.beginPath();x.moveTo(-118,-96);x.bezierCurveTo(-112,-150,-60,-158,-38,-112);x.bezierCurveTo(-14,-119,14,-119,38,-112);x.bezierCurveTo(60,-158,112,-150,118,-96);x.bezierCurveTo(146,-44,146,40,104,84);x.bezierCurveTo(62,126,-62,126,-104,84);x.bezierCurveTo(-146,40,-146,-44,-118,-96);x.fill()
+x.fillStyle='#22281f';for(const d of[-1,1]){x.beginPath();x.ellipse(d*52,-10,11,13,0,0,7);x.fill()}x.beginPath();x.ellipse(0,32,17,12,0,0,7);x.fill()}
+document.title='ok'
+</script>

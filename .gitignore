@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-demo
+.env
+.env.local
+ios/App/App/public
+ios/DerivedData
+*.xcuserstate
+xcuserdata
+.DS_Store
+__pycache__

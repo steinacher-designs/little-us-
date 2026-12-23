@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#d8d2c4"><canvas id=c></canvas><script type=module>
+import {ANIMALS} from '/src/art/animals/index.ts';import {Puppet} from '/src/art/puppet.ts';import {SPECIES,SP} from '/src/config/species.ts';import {founderGenes} from '/src/engine/genetics.ts';import {rng} from '/src/engine/rng.ts'
+const q=new URLSearchParams(location.search),mode=q.get('m')||'all',ids=(q.get('s')?.split(',')||SPECIES.map(s=>s.id)).filter(i=>ANIMALS[i])
+const bg=['#c9cbb4','#d65a40','#a9b3a6','#d9b98a','#8c9a86','#e6dcc6','#7f8f9a']
+const c=document.getElementById('c'),G=[0,.14,.3,.5,.74,1,1,1]
+const mk=(id,st,seed,x={})=>new Puppet({species:id,genes:{...founderGenes(id,rng(seed)),...x.genes},sex:'w',g:st===0?.04:G[st],stage:st,senior:st===7?.9:0,thin:x.thin||0,sick:x.sick||0,preg:x.preg||0,seed},x.wear||null).bake(2)
+if(mode==='all'){const n=+q.get('n')||6,W=230,H=260;c.width=n*W;c.height=Math.ceil(ids.length/n)*H;const x=c.getContext('2d');ids.forEach((id,i)=>{const X=i%n*W,Y=Math.floor(i/n)*H;x.fillStyle=bg[(i*3)%7];x.fillRect(X,Y,W,H);const p=mk(id,5,id+'a');const s=Math.min(200/p.rig.h,(W-20)/2/p.rig.w,1.15);p.draw(x,X+W/2,Y+H-24,s,{t:1,anim:'idle'})})}
+else{const W=170,H=200,cols=8;c.width=cols*W;c.height=ids.length*H;const x=c.getContext('2d');ids.forEach((id,j)=>{for(let i=0;i<8;i++){x.fillStyle=bg[(i+j)%7];x.fillRect(i*W,j*H,W,H);let p=mode==='stages'?mk(id,i,id+'s'):mk(id,5,id+'v'+i,{wear:[null,'tuch','muetze','strohhut','kranz','brille',null,null][i],genes:{coat:i<6?i%3:100},preg:i===6?1:0,thin:i===7?1:0,sick:i===7?1:0});const a=mk(id,5,id+'s');const s=Math.min(165/a.rig.h,(W-10)/2/a.rig.w,1);p.draw(x,i*W+W/2,(j+1)*H-20,s*(mode==='stages'?1/ (.42+.58*(i<5?G[i]:1))*(.5+.5*Math.min(1,.2+(i/5))):1),{t:1.3,anim:i===7&&mode!=='stages'?'idle':'idle',tired:i===7&&mode!=='stages'?1:0})}})}
+document.title='ok'
+</script>

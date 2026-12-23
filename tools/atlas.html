@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf8><body style="margin:0"><canvas id=c></canvas><script type=module>
+import {renderAtlas,MAP} from '/src/art/atlas.ts';import {HABITATS} from '/src/config/habitats.ts'
+const q=new URLSearchParams(location.search),open=new Set((q.get('o')||'').split(',').filter(Boolean));if(q.get('all'))HABITATS.forEach(h=>open.add(h.id));const t=performance.now(),a=renderAtlas(open,q.get('z')||'sommer',1);console.log(Math.round(performance.now()-t)+'ms')
+const c=document.getElementById('c');c.width=MAP.w;c.height=MAP.h;const x=c.getContext('2d');x.drawImage(a.img,0,0);for(const b of a.buildings){const [X,Y]=a.pos(b.x,b.y);x.globalAlpha=b.open?1:.25;x.drawImage(b.part.img,X+b.part.x0,Y+b.part.y0,b.w,b.h)}document.title='ok'
+</script>

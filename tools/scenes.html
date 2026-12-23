@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf8><body style="margin:0"><canvas id=c></canvas><script type=module>
+import {Scene} from '/src/art/scene.ts';import {HABITATS} from '/src/config/habitats.ts'
+const q=new URLSearchParams(location.search),ids=q.get('s')?.split(',')||HABITATS.map(h=>h.id),W=276,H=560,n=5,c=document.getElementById('c');c.width=n*W;c.height=Math.ceil(ids.length/n)*H;const x=c.getContext('2d')
+ids.forEach((id,i)=>{const e={hour:+(q.get('h')||11),season:q.get('z')||'sommer',weather:q.get('w')||'klar'};const t0=performance.now(),s=new Scene(id,e,W,H,1.5);console.log(id,Math.round(performance.now()-t0));x.save();x.beginPath();x.rect(i%n*W,Math.floor(i/n)*H,W-3,H-3);x.clip();x.translate(i%n*W,Math.floor(i/n)*H);const cam=(1100-s.vis)/2;s.back(x,3,cam);s.front(x,3,cam);x.restore()});document.title='ok'
+</script>
