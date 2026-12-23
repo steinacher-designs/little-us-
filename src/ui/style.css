@@ -6,7 +6,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:var(--h,100%);overflow:hidden;background:#56654f;overscroll-behavior:none}
 body{font:400 14px/1.45 "DM Sans",-apple-system,system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;letter-spacing:-.005em;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,.copy code,.msg,.code{-webkit-user-select:text;user-select:text}
-#app{position:absolute;top:0;left:0;right:0;height:100vh;height:var(--h,100dvh)}
+#app{position:absolute;top:0;left:0;right:0;height:100vh;height:var(--h,100dvh);overflow:hidden;overflow:clip}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.42;cursor:default}
 :focus-visible{outline:2px solid var(--cream);outline-offset:2px}h1,h2,h3,p{margin:0;font-weight:500}a{color:inherit}
 canvas.stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -94,4 +94,4 @@ ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:16p
 @media(min-width:521px){.shell .fade-top,.shell .scrim{position:fixed}}
 @keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(40px);opacity:0}}@keyframes rise{from{transform:translateY(14px);opacity:0}}@keyframes slide{from{transform:translateX(-60px);opacity:0}}@keyframes run{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-height:700px){.home-head,.faces.side{top:calc(var(--st) + 64px)}.faces.side{max-height:212px}.acts button{width:56px;height:56px}.big{font-size:32px}}@media(max-width:350px){.top:has(+.testtag) .brand{visibility:hidden}.acts{gap:5px}}
+@media(max-height:700px){.home-head,.faces.side{top:calc(var(--st) + 64px)}.faces.side{max-height:212px}.acts button{width:56px;height:56px}.big{font-size:32px}}@media(max-width:350px){.grid3>.card .cap{padding:8px 7px 12px!important}.grid3>.card .cap>span:first-child{font-size:10.5px!important}.top:has(+.testtag) .brand{visibility:hidden}.acts{gap:5px}}

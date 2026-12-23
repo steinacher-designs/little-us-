@@ -39,7 +39,7 @@ export class Kit {
   sketch(p: Part, cx: number, cy: number, rx: number, ry: number, n = 14) { p.ticks(cx, cy, rx, ry, n, shade(this.base, -.35)); p.ticks(cx, cy, rx, ry, Math.round(n * .8), shade(this.base, .35), { w: 1.5 }); if (this.k.senior) p.ticks(cx, cy, rx, ry, Math.round(n * 2 * this.k.senior), '#e9e5da', { w: 1.6 }) }
   /** graue Schnauze im Alter */
   grey(p: Part, cx: number, cy: number, rx: number, ry: number) { if (this.k.senior) p.blob(ell(cx, cy, rx, ry), '#e4dfd3', { clip: true, a: .55 * this.k.senior, rough: 3 }) }
-  mouth(p: Part, x: number, y: number, w: number, d = 1) { p.line([[x, y - w * .35], [x, y]], 1.9, this.dark).line([[x - w, y + w * .32 * d], [x - w * .45, y + w * .3], [x, y]], 2.1, this.dark).line([[x + w, y + w * .32 * d], [x + w * .45, y + w * .3], [x, y]], 2.1, this.dark) }
+  mouth(p: Part, x: number, y: number, w: number, d = 1) { const e = lerp(-.14, .32 * d, this.g), m = lerp(.4, .3, this.g); p.line([[x, y - w * .35], [x, y]], 1.9, this.dark).line([[x - w, y + w * e], [x - w * .45, y + w * m], [x, y]], 2.1, this.dark).line([[x + w, y + w * e], [x + w * .45, y + w * m], [x, y]], 2.1, this.dark) }
   done(r: Omit<Rig, 'parts' | 'eyes' | 'eyeColor' | 'lid' | 'rim'>): Rig { return { ...r, parts: this.parts, eyes: this.eyes, eyeColor: EYE_COLORS[this.k.genes.eye % EYE_COLORS.length], lid: this.base, rim: lum(this.base) < 95 ? shade(this.base, .28) : '' } }
 }
 export type Draw = (k: Kit) => Rig

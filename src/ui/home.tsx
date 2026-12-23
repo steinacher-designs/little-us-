@@ -78,7 +78,7 @@ export function Home({ go, pet }: { go: Go; pet: string }) {
         {!p.name && p.origin === 'geburt' ? <button class="pill light wide" onClick={() => go('animals', p.id)}>Jungtier benennen</button> : null}
         <div><div class="row sp sm" style={{ marginBottom: 7 }}><span>{o ? (SP[p.species].birth === 'traechtig' ? 'Nachwuchs unterwegs' : 'Das Gelege wird warm gehalten') : g.next ? `Wächst zu: ${GAME.stages[g.to].name}` : 'Lernt weiter dazu'}</span><span class="num soft">{Math.floor((o ? ges : g.frac) * 100)} %</span></div><Ticks v={o ? ges : g.frac} /></div>
         <div class="three">
-          <button style={{ textAlign: 'left' }} onClick={() => go('activity')}><span class="soft xs">Heute gemeinsam</span><p class="fig serif num">{nf(today)}</p><span class="soft xs">Life Points</span></button>
+          <button style={{ textAlign: 'left' }} onClick={() => go('activity')}><span class="soft xs">Heute gemeinsam</span><p class="fig serif num">{today >= 1e7 ? short(today) : nf(today)}</p><span class="soft xs">Life Points</span></button>
           <div><span class="soft xs">Meilenstein</span><p class="fig serif num">{nx ? short(nx.at) : 'alle'}</p><span class="soft xs">{nx ? `noch ${short(nx.at - S.total)}` : 'erreicht'}</span></div>
           <div><span class="soft xs">Zuletzt</span>{last.length ? <><p class="fig serif">{CARE[last[0][0]]}</p><span class="soft xs">von {who(last[0][1].by)}, {ago(last[0][1].at, S.now)}</span></> : <p class="sm">Noch nichts</p>}</div>
         </div>

@@ -29,7 +29,7 @@ export const dur = (m: number) => m < 60 ? `${Math.round(m)} Min.` : `${Math.flo
 export const km = (m: number) => (m / 1000).toLocaleString('de-DE', { maximumFractionDigits: m < 1e5 ? 1 : 0 }) + ' km'
 export const date = (t: number, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Date(t).toLocaleDateString('de-DE', o)
 export const who = (id: string) => id === S.me ? 'dir' : S.world.members[id]?.name ?? 'jemandem'
-export const petName = (p: Pet) => p.name || `Junges ${SP[p.species].name}`
+export const petName = (p: Pet) => p.name || SP[p.species].young
 export const BG = ['#8ea3ad', '#a3b096', '#cbbda2', '#83917c', '#b9bda3', '#9db0b8', '#b3a690']
 export const bgOf = (id: string) => BG[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BG.length]
 
@@ -45,7 +45,7 @@ export function PetPic({ look, wear = null, bg, bust, ratio = 1, round, shadow, 
       if (dead) return; const W = w * 2, H = W * ratio; el.width = W; el.height = H; const c = el.getContext('2d')!; if (bg) { c.fillStyle = bg; c.fillRect(0, 0, W, H) }
       const a = adult(look.species), p = puppet(look, wear, bust ? 1.3 : 1), R = p.rig
       if (bust) { const hw = Math.max(R.crown.w * 1.5, 46), s = Math.min(W * .36 / hw, 2.6), sc = s / p.scale; p.draw(c, W / 2 - R.head[0] * s, H * .55 - R.head[1] * s, sc, { t: 1.6 - p.seed, anim: 'idle' }) }
-      else { const grown = .55 + .45 * look.g, s = Math.min(H * .8 / R.h, W * .46 / R.w) * grown; if (!shadow) { c.fillStyle = 'rgba(29,36,28,.2)'; c.beginPath(); c.ellipse(W / 2, H * .9, R.w * s * .8, 7, 0, 0, 7); c.fill() } p.draw(c, W / 2, H * .9, s / p.scale, { t: 1.6 - p.seed, anim: 'idle' }) }
+      else { const grown = .55 + .45 * look.g, B = p.box, s = Math.min(H * .8 / R.h, W * .46 / R.w, W * .9 / (B.r - B.l) / (.55 + .45 * look.g), H * .9 / (B.b - B.t)) * grown, X = Math.min(Math.max(W / 2, W * .05 - B.l * s), W * .95 - B.r * s), Y = Math.min(H * .9, H * .97 - B.b * s); if (!shadow) { c.fillStyle = 'rgba(29,36,28,.2)'; c.beginPath(); c.ellipse(X, Y, R.w * s * .8, 7, 0, 0, 7); c.fill() } p.draw(c, X, Y, s / p.scale, { t: 1.6 - p.seed, anim: 'idle' }) }
       void a; if (shadow) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(48,59,45,.72)'; if (!bg) c.fillRect(0, 0, W, H) }
     }
     const io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { io.disconnect(); stop = later(draw) } }, { rootMargin: '300px' }); let stop = () => {}; io.observe(el); return () => { dead = true; io.disconnect(); stop() }

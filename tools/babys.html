@@ -1,0 +1,5 @@
+<!doctype html><body style="margin:0;background:#b9bda3"><canvas id=c width=1800 height=1640></canvas><script type=module>
+import {SPECIES} from '/src/config/species.ts';import {makeFounder} from '/src/engine/genetics.ts';import {lookNew,puppet} from '/src/art/look.ts'
+const c=document.getElementById('c').getContext('2d'),G=[.02,.2,.4,1],St=[0,1,2,5];
+SPECIES.forEach((s,i)=>{const f=makeFounder(s.id,s.id,'','w','muster'+s.id,0),X=(i%6)*300,Y=Math.floor(i/6)*272+225;G.forEach((g,j)=>{const l=lookNew(f,St[j],g);const p=puppet(l,null,1.6),k=j==3?.5:1;const z=Math.min(120/p.rig.h,34/p.rig.w)*(j==3?.62:1)/p.scale*1.15;p.draw(c,X+42+j*74,Y,z,{t:1.6-p.seed,anim:j==0?'eat':'idle'})});c.fillStyle='#333';c.font='13px sans-serif';c.fillText(s.name,X+10,Y+24)});document.title='ok'
+</script>
