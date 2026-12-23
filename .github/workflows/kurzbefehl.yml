@@ -1,0 +1,15 @@
+name: Kurzbefehl signieren
+on:
+  workflow_dispatch:
+  push: { paths: [tools/kurzbefehl.py, .github/workflows/kurzbefehl.yml] }
+permissions: { contents: read }
+jobs:
+  sign:
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && python3 tools/kurzbefehl.py out/roh.shortcut && plutil -lint out/roh.shortcut
+      - run: shortcuts sign --mode anyone --input out/roh.shortcut --output out/little-us.shortcut
+      - run: shasum -a 256 out/little-us.shortcut && echo B64BEGIN && base64 -i out/little-us.shortcut && echo B64END
