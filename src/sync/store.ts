@@ -6,6 +6,7 @@
 import { GAME } from '../config/game'
 import { apply, emptyWorld } from '../engine/reducer'
 import { buildActivity, type Activity } from '../engine/activity'
+import { weatherAt } from '../engine/story'
 import { balance, due, worldTotal } from '../engine/sim'
 import { addDays, dayKey, uid } from '../engine/rng'
 import type { EventData, EventType, GameEvent, StepDay, Workout, World } from '../engine/types'
@@ -219,7 +220,7 @@ export async function restore(src: string) {
 // ───────── Wetter (optional, Open-Meteo, nur grobe Koordinaten des eingegebenen Orts) ─────────
 export async function findPlace(q: string) { const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name=' + encodeURIComponent(q)); const j = await r.json(); const p = j.results?.[0]; return p ? { place: p.name as string, lat: Math.round(p.latitude * 10) / 10, lon: Math.round(p.longitude * 10) / 10 } : null }
 export async function loadWeather() {
-  const s = S.settings; if (!s.weather || s.lat == null) { set({ weather: 'klar' }); return }
+  const s = S.settings; if (!s.weather || s.lat == null) { set({ weather: weatherAt(now()) }); return }
   try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&current=weather_code,wind_speed_10m`)).json(), c = j.current.weather_code as number, v = j.current.wind_speed_10m as number; set({ weather: (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'schnee' : c >= 51 ? 'regen' : v > 30 ? 'wind' : c >= 3 ? 'wolken' : 'klar' }) } catch { /* ohne Netz: letztes Wetter behalten */ }
 }
 

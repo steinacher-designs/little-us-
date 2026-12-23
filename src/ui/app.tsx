@@ -21,7 +21,7 @@ export type Go = (v: View, arg?: string) => void
 const MENU: [View, string, string][] = [['home', 'Zuhause', 'home'], ['activity', 'Aktivität', 'activity'], ['world', 'Welt', 'world'], ['animals', 'Tiere', 'paw'], ['family', 'Familie', 'tree'], ['journal', 'Tagebuch', 'book'], ['chat', 'Chat', 'chat'], ['profile', 'Profil', 'user']]
 
 export function App() {
-  useStore(); const cv = useRef<HTMLCanvasElement>(null), [view, setV] = useState<View>('home'), [arg, setA] = useState<string | undefined>(), [menu, setMenu] = useState(false), [test, setTest] = useState(false), key = useRef(0)
+  useStore(); const cv = useRef<HTMLCanvasElement>(null), [view, setV] = useState<View>('home'), [arg, setA] = useState<string | undefined>(), [menu, setMenu] = useState(false), [test, setTest] = useState(false), key = useRef(0), [, bump] = useState(0), tick = useRef(() => bump(n => n + 1)).current
   const go: Go = (v, a) => { key.current++; setV(v); setA(a); setMenu(false) }
   const me = S.world.members[S.me], pets = S.world.order, pet = S.settings.pet && S.world.pets[S.settings.pet] ? S.settings.pet : pets[0], playing = S.ready && S.mode !== 'none' && !!me && pets.length > 0
   useEffect(() => { if (playing && cv.current) return stage.mount(cv.current) }, [playing])
@@ -32,8 +32,8 @@ export function App() {
   if (!me || !pets.length) return <Start />
   let seen = 0; try { seen = +(localStorage.getItem('lu-chat') ?? 0) } catch { /* privat */ } const unread = view === 'chat' ? 0 : S.world.chat.filter(c => c.by !== S.me && c.at > seen).length, visiting = view === 'world'
   return <><canvas class="stage" ref={cv} aria-label="Landschaft mit euren Tieren. Tiere lassen sich antippen und streicheln." />{!['home', 'world'].includes(view) && <div class="veil" />}
-    <div class={'shell' + (['home', 'world'].includes(view) && stage.bright && !(view === 'world' && !stage.visiting) ? ' bright' : '')}>
-      {view === 'home' && pet && <Home go={go} pet={pet} key={'h' + pet} />}{visiting && <World go={go} arg={arg} key={'w' + key.current} />}{view === 'activity' && <ActivityPage go={go} />}{view === 'animals' && <Animals go={go} arg={arg} key={'a' + (arg ?? '')} />}{view === 'family' && <Family go={go} />}{view === 'journal' && <Journal go={go} />}{view === 'chat' && <Chat />}{view === 'profile' && <Profile go={go} />}{view === 'health' && <HealthGuide go={go} />}
+    <div class={'shell' + (['home', 'world'].includes(view) && stage.bright && !(view === 'world' && !stage.visiting) ? stage.pale ? ' bright pale' : ' bright' : '')}>
+      {view === 'home' && pet && <Home go={go} pet={pet} key={'h' + pet} />}{visiting && <World go={go} arg={arg} tick={tick} key={'w' + key.current} />}{view === 'activity' && <ActivityPage go={go} />}{view === 'animals' && <Animals go={go} arg={arg} key={'a' + (arg ?? '')} />}{view === 'family' && <Family go={go} />}{view === 'journal' && <Journal go={go} />}{view === 'chat' && <Chat />}{view === 'profile' && <Profile go={go} />}{view === 'health' && <HealthGuide go={go} />}
       {!['home', 'world'].includes(view) && <div class="fade-top" />}
       <div class="top"><button class="round glass" aria-label="Menü" aria-expanded={menu} onClick={() => setMenu(true)}><I n="menu" />{unread > 0 && <span class="dot" />}</button><span class="brand">little us.</span><button class="pill glass num" aria-label={`Guthaben ${nf(S.balance)} Life Points`} onClick={() => go('activity')}>{short(S.balance)}<span class="soft">LP</span></button></div>
       {S.mode === 'test' && <button class="testtag glass" onClick={() => setTest(true)}>Testwelt</button>}

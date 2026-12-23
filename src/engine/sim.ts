@@ -5,6 +5,7 @@ import type { GameEvent, Member, Pet, World } from './types'
 import type { Activity } from './activity'
 import { addDays, clamp, dayKey, dayStart, lerp, smooth, weekKey } from './rng'
 import { makeLitter } from './genetics'
+import { treeDue } from './story'
 
 export const lpOf = (s: Activity, u: string, day: string) => s[u]?.[day]?.lp ?? 0
 export const stepsOf = (s: Activity, u: string, day: string) => s[u]?.[day]?.steps ?? 0
@@ -103,6 +104,7 @@ export function due(w: World, s: Activity, now: number, by: string): GameEvent[]
     if (g && t >= g * .8 && addDays(wk, 6) >= start) ms_(`woche:${wk}`, 'Wochenziel gemeinsam geschafft', R.week)
   }
   for (const [n, sd] of GAME.longTerm) if (total >= n) ms_(`welt:${n}`, `${n.toLocaleString('de-DE')} gemeinsame Life Points`, sd)
+  out.push(...treeDue(w, s, now, by))
   for (const p of Object.values(w.pets)) { const g = growth(p, total); for (let i = p.stageFloor + 1; i <= g.stage; i++) out.push({ id: `st:${p.id}:${i}`, type: 'stage', at: now, by, data: { pet: p.id, stage: i } }) }
   for (const o of Object.values(w.expecting)) if (!o.born && total - o.startTotal >= GAME.offspring.durationLP) out.push({ id: 'birth:' + o.id, type: 'birth', at: now, by, data: { of: o.id, total, kids: makeLitter(o.id, w.pets[o.petId], w.pets[o.mateId], o.count) } })
   return out

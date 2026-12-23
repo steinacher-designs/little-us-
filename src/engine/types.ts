@@ -26,7 +26,7 @@ export interface Pet {
 }
 export type Care = 'pet' | 'feed' | 'play' | 'care' | 'rest'
 export type Play = 'ball' | 'verstecken' | 'suchen' | 'klettern' | 'tanzen' | 'planschen'
-export interface Placement { id: string; item: string; habitat: string; x: number; y: number; flip: boolean; by: string }
+export interface Placement { id: string; item: string; habitat: string; x: number; y: number; flip: boolean; by: string; at?: number }
 export interface Offspring { id: string; petId: string; mateId: string; startTotal: number; startAt: number; count: number; born: boolean }
 export interface Member { id: string; name: string; goal: number; joinedAt: number; tint: string; pauses: { from: string; to: string | null; reason: 'urlaub' | 'krank' }[]; left?: boolean }
 export interface ChatMsg { id: string; by: string; at: number; text?: string; photo?: string; gift?: { item: string; opened: boolean } }

@@ -42,6 +42,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.45;str
 .fold{justify-self:center;width:72px;height:30px;border-radius:15px;display:grid;place-items:center;position:relative}.fold::after{content:"";position:absolute;inset:-7px -26px}
 .foldin{height:24px;margin:-12px 0 -8px;display:grid;place-items:center;position:relative}.foldin::after{content:"";position:absolute;inset:-6px 0 -10px}
 .home-foot{transition:opacity .2s}.home-foot.away{opacity:0}.home-foot.away *{pointer-events:none}.trio .pill{flex:1;justify-content:center;padding:0 8px}
+.snap{border-radius:24px}.snap .pic{border-radius:0}.snap .cap{padding:13px 18px 16px;gap:3px}.snap img{display:block;width:100%}.finds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-top:12px}.finds>div{display:grid;justify-items:center;text-align:center;gap:2px}
+.home-head{isolation:isolate}.home-head::before{content:"";position:absolute;z-index:-1;inset:-90px -60px -46px -40px;background:radial-gradient(ellipse at 24% 46%,rgba(32,42,38,.34),rgba(32,42,38,0) 66%);pointer-events:none}.bright .home-head{isolation:isolate}.home-head::before{background:radial-gradient(ellipse at 24% 46%,rgba(240,240,231,.62),rgba(240,240,231,0) 68%)}
+.whisper{margin-top:8px;max-width:236px;animation:fade 1.1s}
+.bright .glass{--glass:rgba(56,69,52,.54)}.pale .glass{--glass:rgba(58,71,58,.66)}.bright .nav,.pale .nav{--glass:rgba(54,66,50,.84)}
 /* Schwebende Navigation */
 .nav{--glass:rgba(54,66,50,.8);position:absolute;left:12px;right:12px;bottom:calc(var(--sb) + 12px);height:62px;border-radius:31px;display:flex;align-items:center;padding:5px;z-index:6}
 .nav button{flex:1;height:50px;border-radius:25px;display:grid;place-items:center;align-content:center;gap:1px;font-size:11px;font-weight:500;color:var(--soft);position:relative}.nav button.on{background:var(--ink);color:var(--cream)}
@@ -90,4 +94,4 @@ ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:16p
 @media(min-width:521px){.shell .fade-top,.shell .scrim{position:fixed}}
 @keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(40px);opacity:0}}@keyframes rise{from{transform:translateY(14px);opacity:0}}@keyframes slide{from{transform:translateX(-60px);opacity:0}}@keyframes run{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-height:700px){.home-head,.faces.side{top:calc(var(--st) + 64px)}.faces.side{max-height:212px}.acts button{width:56px;height:56px}.big{font-size:32px}}@media(max-width:350px){.acts{gap:5px}}
+@media(max-height:700px){.home-head,.faces.side{top:calc(var(--st) + 64px)}.faces.side{max-height:212px}.acts button{width:56px;height:56px}.big{font-size:32px}}@media(max-width:350px){.top:has(+.testtag) .brand{visibility:hidden}.acts{gap:5px}}

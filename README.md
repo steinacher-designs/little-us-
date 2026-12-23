@@ -70,6 +70,7 @@ select cron.schedule('abendgruss', '0 18 * * *', $$ select net.http_post(url := 
 - **Konflikte:** Verbrauchen beide denselben Gegenstand, gilt die erste Aktion; die zweite Person erhält einen Hinweis. Beim Verschieben gilt die spätere Position.
 - **Keine Doppelzählung:** Schritte sind absolute Tages- oder Stundenwerte, pro Zeitraum gilt die höchste Quelle, nie die Summe. Überlappende Trainings zählen einmal. Ein Training bringt nur Life Points, die nicht schon als Schritte gutgeschrieben sind.
 - **Sicherheit:** Row Level Security auf allen Tabellen. Der Kurzbefehl-Schlüssel ist nur als Hash gespeichert, kann ausschließlich eigene Aktivität schreiben, ist auf 60 Aufrufe pro Stunde begrenzt und jederzeit widerrufbar.
+- **Geschichte eurer Welt** (`src/engine/story.ts`, Werte in `src/config/story.ts`): Baum, Album, Fundstücke, Besuch, Wetter, Freundschaften und Bauwerke sind eine reine Funktion aus Ereignissen und Aktivität. Beide Geräte zeigen dasselbe, ohne zusätzliche Tabellen. Nur Entstehung und Phasen des Baums werden als Meilenstein-Ereignis gespeichert, damit er dauerhaft bleibt.
 - **Testwelt:** Simulierte Aktivität lebt in einem getrennten lokalen Speicher und kann nicht in eine echte Welt gelangen.
 
 **Neue Tierart:** Eintrag in `species.ts`, Zeichenfunktion in `src/art/animals/`. **Neuer Lebensraum:** Eintrag in `habitats.ts`, Szene in `scene.ts`, Ort in `atlas.ts`.

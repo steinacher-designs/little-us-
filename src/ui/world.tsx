@@ -1,19 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { S, dispatch, saveSettings, spend } from '../sync/store'
+import { S, dispatch, saveSettings, spend, toast } from '../sync/store'
 import { stage } from './stage'
 import { HAB, HABITATS } from '../config/habitats'
 import { IT, ITEMS, PLACEABLE, type Cat } from '../config/items'
 import { SP } from '../config/species'
 import { uid } from '../engine/rng'
+import { TreeSheet } from './tree'
+import { pileToast } from './home'
 import { WorldMap } from './worldmap'
 import { ItemPic, PetFace, Sheet, nf, petName, short } from './kit'
 import { I } from './icons'
 import type { Go } from './app'
 
-export function World({ go, arg }: { go: Go; arg?: string }) {
-  const [hab, setHab] = useState<string | null>(null), [edit, setEdit] = useState(false), [shop, setShop] = useState<Cat | null>(arg?.startsWith('shop:') ? arg.slice(5) as Cat : null), [sel, setSel] = useState<string | null>(null), [tap, setTap] = useState<string | null>(null), [drag, setDrag] = useState(false), [small, setSmall] = useState(false), foot = useRef<HTMLDivElement>(null)
-  useEffect(() => { stage.onSelect = setSel; stage.onPet = setTap; stage.onDrag = setDrag; return () => { stage.onSelect = () => {}; stage.onDrag = () => {}; stage.onPet = () => {} } }, [])
-  useEffect(() => { stage.setMode(hab ? { kind: 'visit', habitat: hab, edit } : { kind: 'still', habitat: S.world.pets[S.settings.pet ?? '']?.habitat ?? 'wiese' }, null); stage.off = !hab; setSel(null); setTap(null); return () => { stage.off = false } }, [hab, edit])
+export function World({ go, arg, tick }: { go: Go; arg?: string; tick: () => void }) {
+  const [hab, setHab] = useState<string | null>(null), [edit, setEdit] = useState(false), [shop, setShop] = useState<Cat | null>(arg?.startsWith('shop:') ? arg.slice(5) as Cat : null), [sel, setSel] = useState<string | null>(null), [tap, setTap] = useState<string | null>(null), [drag, setDrag] = useState(false), [small, setSmall] = useState(false), [tr, setTr] = useState(false), foot = useRef<HTMLDivElement>(null)
+  useEffect(() => { stage.onSelect = setSel; stage.onPet = setTap; stage.onDrag = setDrag; stage.onTree = () => setTr(true); stage.onPile = pileToast; stage.onGuest = () => { const g = stage.guest; if (g) toast(`Zu Besuch: ${SP[g.species].name}. Bleibt bis heute Abend.`) }; return () => { stage.onTree = stage.onGuest = () => {}; stage.onPile = () => {}; stage.onSelect = () => {}; stage.onDrag = () => {}; stage.onPet = () => {} } }, [])
+  useEffect(() => { stage.setMode(hab ? { kind: 'visit', habitat: hab, edit } : { kind: 'still', habitat: S.world.pets[S.settings.pet ?? '']?.habitat ?? 'wiese' }, null); stage.off = !hab; tick(); setSel(null); setTap(null); return () => { stage.off = false } }, [hab, edit])
   useLayoutEffect(() => { if (hab && !drag) { const r = foot.current?.getBoundingClientRect(); if (r) stage.heroPx = r.top - 10 } })
   const open = HABITATS.filter(h => S.world.habitats[h.id]), i = open.findIndex(h => h.id === hab), inv = ITEMS.filter(x => PLACEABLE.includes(x.cat) && (S.world.inventory[x.id] ?? 0) > 0), pl = sel ? S.world.placements[sel] : null, tp = tap ? S.world.pets[tap] : null
   if (hab) return <>
@@ -23,8 +25,8 @@ export function World({ go, arg }: { go: Go; arg?: string }) {
         : <><div class="row sp"><button class="row g6" aria-expanded={!small} onClick={() => setSmall(!small)} style={{ minHeight: 44 }}><I n={small ? 'up' : 'down'} s={17} /><span class="h2">Vorrat</span></button><button class="pill light" onClick={() => setShop('Pflanzen')}><I n="shop" s={16} />Laden</button></div>{small ? null : inv.length ? <div class="faces">{inv.map(x => <button class="tile mid" style={{ width: 94, flex: 'none' }} onClick={() => { const id = uid(); if (dispatch('place', { id, item: x.id, habitat: hab, x: Math.round(stage.cam + stage.vis / 2 + (Math.random() - .5) * 80), y: Math.round(Math.min(800, Math.max(600, ((foot.current?.getBoundingClientRect().top ?? 500) - 40 - stage.oyT) / stage.k))), flip: false })) { stage.sel = id; setSel(id) } }}><ItemPic id={x.id} h={42} />{x.name}<span class="soft xs">{S.world.inventory[x.id]}</span></button>)}</div> : <p class="soft sm">Noch nichts zum Aufstellen. Im Laden gibt es Pflanzen, Möbel und Häuser.</p>}</>}
     </div> : tp ? <div class="glass panel row"><span class="face"><PetFace p={tp} /></span><span class="grow"><p class="h2">{petName(tp)}</p><span class="soft sm">{SP[tp.species].name}</span></span><button class="pill light" onClick={() => { saveSettings({ pet: tp.id }); go('home') }}>Besuchen</button></div>
       : <div class="glass panel row sp"><button class="round" aria-label="Vorheriges Gebiet" disabled={i <= 0} onClick={() => setHab(open[i - 1].id)}><I n="back" /></button><button class="pill line" onClick={() => setHab(null)}>Zur Karte</button><button class="round" aria-label="Nächstes Gebiet" disabled={i >= open.length - 1} onClick={() => setHab(open[i + 1].id)}><I n="next" /></button></div>}</div>
-    {shop && <Shop cat={shop} close={() => setShop(null)} />}</>
-  return <><WorldMap visit={h => { setEdit(false); setHab(h) }} unlock={id => spend(HAB[id].price, 'habitat', { id, total: S.total })} toPet={id => { saveSettings({ pet: id }); go('home') }} />
+    {tr && <TreeSheet close={() => setTr(false)} />}{shop && <Shop cat={shop} close={() => setShop(null)} />}</>
+  return <><WorldMap visit={h => { setEdit(false); setHab(h) }} unlock={id => spend(HAB[id].price, 'habitat', { id, total: S.total })} toPet={id => { saveSettings({ pet: id }); go('home') }} tree={() => setTr(true)} />{tr && <TreeSheet close={() => setTr(false)} />}
     <button class="shopbtn pill glass" onClick={() => setShop('Pflanzen')}><I n="shop" s={18} />Laden</button>
     {shop && <Shop cat={shop} close={() => setShop(null)} />}</>
 }

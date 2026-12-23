@@ -1,0 +1,55 @@
+/** Kleinigkeiten am Wegrand. Alles sparsam, im selben Pinselstrich wie die Landschaft. Ursprung unten Mitte. */
+import { F, Part, SNOW, ell, mix, shade, type Pal, type Pt } from './flora'
+import { grade } from './brush'
+import { HAB } from '../config/habitats'
+import type { FindId } from '../config/story'
+import { lerp, rng, type Rng } from '../engine/rng'
+import type { Sprite } from './items'
+
+export const D = {
+  pilz(p: Part, x: number, y: number, h: number, c = '#a5674a') { p.blob([[x - h * .13, y], [x - h * .1, y - h * .6], [x + h * .1, y - h * .6], [x + h * .14, y], [x, y + 1]], '#e4dac4', { rough: .7 }).blob([[x - h * .46, y - h * .5], [x - h * .36, y - h * .84], [x, y - h], [x + h * .36, y - h * .84], [x + h * .46, y - h * .5], [x, y - h * .42]], c, { rough: .9 }).ticks(x - h * .1, y - h * .76, h * .24, h * .12, 4, '#ecdfc8', { len: 3, w: 1.6 }) },
+  stumpf(p: Part, x: number, y: number, w: number, snow = false) { const h = w * .62; p.blob([[x - w * .62, y + 3], [x - w * .47, y - h * .4], [x - w * .45, y - h], [x + w * .45, y - h * 1.02], [x + w * .47, y - h * .4], [x + w * .66, y + 4], [x, y + 5]], '#77624c', { rough: 1.6 }).ticks(x, y - h * .45, w * .4, h * .4, 14, '#554433', { ang: 1.57, fan: 0, len: h * .4, w: 1.6 }).blob(ell(x, y - h, w * .46, w * .15, 11), snow ? SNOW : '#cbb390', { rough: 1 }); if (!snow) for (const q of [.3, .16]) p.line(ell(x, y - h, w * q, w * q * .33, 9), 1.2, '#9c7f5c', { a: .8 }) },
+  schilf(p: Part, x: number, y: number, h: number, r: Rng) { for (let i = 0; i < 9; i++) { const d = r.range(-.22, .22), X = x + i * h * .055 - h * .24, H = h * r.range(.65, 1.05); p.line([[X, y], [X + d * H * .4, y - H * .55], [X + d * H, y - H]], 1.8, i % 2 ? '#8f9566' : '#a3a273'); if (i % 3 === 0) p.line([[X + d * H, y - H * .98], [X + d * H * 1.05, y - H * 1.17]], h * .055 + 1, '#7b5d42') } },
+  seerose(p: Part, x: number, y: number, w: number, bl = true) { p.blob([[x - w, y], [x - w * .6, y - w * .26], [x + w * .1, y - w * .32], [x + w * .3, y - w * .04], [x + w * .96, y - w * .14], [x + w * .7, y + w * .24], [x - w * .3, y + w * .3]], '#7d9268', { rough: .9 }).line([[x - w * .7, y], [x + w * .2, y - w * .03]], 1, '#a5b58a', { clip: true }); if (bl) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; p.blob(ell(x - w * .2 + Math.cos(a) * w * .17, y - w * .26 + Math.sin(a) * w * .1, w * .15, w * .13, 6), i % 2 ? '#f1e6de' : '#e3cbc3', { rough: .5, dry: .2 }) } },
+  bau(p: Part, x: number, y: number, w: number, c: string, snow: boolean) { p.blob([[x - w, y + 4], [x - w * .8, y - w * .36], [x - w * .3, y - w * .66], [x + w * .34, y - w * .62], [x + w * .82, y - w * .3], [x + w, y + 4], [x, y + 8]], snow ? '#dcdcd3' : c, { rough: 2.4 }).ticks(x, y - w * .3, w * .8, w * .3, 26, snow ? '#f1efe8' : shade(c, .24), { len: 9, w: 2 }).blob([[x - w * .34, y + 4], [x - w * .32, y - w * .24], [x, y - w * .42], [x + w * .32, y - w * .22], [x + w * .34, y + 4], [x, y + 6]], '#4a4034', { rough: 1.4 }).line([[x - w * .4, y - w * .2], [x, y - w * .47], [x + w * .4, y - w * .18]], 4, '#7b664e', { a: .9 }) },
+  sitz(p: Part, x: number, y: number, w: number, snow = false) { for (const d of [-.36, .34]) p.blob([[x + d * w - 7, y], [x + d * w - 6, y - 17], [x + d * w + 6, y - 17], [x + d * w + 7, y]], '#66523e', { rough: 1 }); p.line([[x - w * .5, y - 20], [x + w * .5, y - 22]], 12, '#8a7156').line([[x - w * .48, y - 24], [x + w * .48, y - 26]], 3, snow ? SNOW : '#b39a78', { dry: .3 }).ticks(x, y - 20, w * .42, 3, 7, '#5f4c39', { ang: 0, fan: 0, len: 13, w: 1.2 }) },
+  tritt(p: Part, x: number, y: number, w: number, r: Rng) { p.blob(ell(x, y, w * r.range(.85, 1.1), w * .4, 9), r.pick(['#b3ad9f', '#a7a294', '#bfb8a8']), { rough: 1.4, a: .92 }).line([[x - w * .5, y - w * .14], [x + w * .3, y - w * .2]], 1.4, '#d2ccbd', { clip: true, a: .7 }) },
+}
+
+/** Ergänzungen einer Landschaft. lvl 0..8 wächst mit eurer gemeinsamen Bewegung. Die Mitte bleibt frei. */
+export function extras(id: string, P: Pal, W: number, lvl: number): Part {
+  const r = rng('mehr' + id), p = new Part('x', 0, 0, r), h = HAB[id], sn = P.snow, S = P.season; p.tone = grade; if (h.indoor || h.underwater) return p
+  const side = () => { const u = r(); return u < .5 ? lerp(20, W * .36, r()) : lerp(W * .64, W - 20, r()) }
+  type O = [number, () => void]; const list: O[] = [], at = (y: number, f: () => void) => list.push([y, f]), k = (y: number) => lerp(.7, 1.35, (y - 555) / 320)
+  if (['wiese', 'wald', 'hof', 'japan', 'bambus', 'dorf'].includes(id)) { const n = Math.min(9, lvl + 1); for (let i = 0; i < 9; i++) { const y = 880 - i * 34, x = W * (id === 'wald' ? .24 : .80) + Math.sin(i * .62) * 42 - i * (id === 'wald' ? -9 : 11), z = k(y); if (i < n && !(id === 'hof' || id === 'dorf')) at(y - 60, () => D.tritt(p, x, y, 25 * z, r)) } }
+  if (id === 'wald' || id === 'bambus') { at(612, () => D.stumpf(p, W * .335, 612, 46, sn)); if (S !== 'winter') { at(616, () => D.pilz(p, W * .372, 616, 19)); at(618, () => D.pilz(p, W * .384, 619, 13, '#b58a62')) } at(604, () => D.bau(p, W * .865, 606, 58, shade(P.grass, -.12), sn)) }
+  if (id === 'wiese') { at(598, () => D.sitz(p, W * .875, 600, 104, sn)); at(596, () => D.bau(p, W * .085, 600, 50, shade(P.grass, -.06), sn)); if (S === 'herbst') for (const [x, q] of [[.955, 18], [.968, 13]]) at(640, () => D.pilz(p, W * x, 642, q)) }
+  if (id === 'berge') { for (const x of [.335, .70]) at(602, () => D.schilf(p, W * x, 604, 62, r)); at(566, () => D.stumpf(p, W * .80, 640, 44, sn)) }
+  if (id === 'japan') { for (const x of [.215, .79]) at(640, () => D.schilf(p, W * x, 646, 66, r)); if (S !== 'winter') for (const [x, y, w] of [[.30, 612, 24], [.345, 626, 18], [.70, 618, 22]]) at(y, () => D.seerose(p, W * x, y, w, S !== 'herbst')) }
+  if (id === 'kueste') at(604, () => D.sitz(p, W * .27, 606, 100)); if (id === 'hof' && S !== 'winter') for (let i = 0; i < 3; i++) at(650, () => F.blume(p, 46 + i * 16, 652 - i * 5, 40, '#c9ab63'))
+  // Wildblumen: feste Plätze, mit jeder Schwelle blühen mehr davon
+  if (!sn && S !== 'winter' && !['wueste', 'schnee', 'kueste', 'garten'].includes(id)) { const cols = S === 'herbst' ? ['#b0899a', '#c9ab63', '#d9cdb6'] : ['#e8ddca', '#a594b6', '#c98f7c', '#d8bf7c', '#9fb0bd'], n = Math.round((id === 'wiese' ? 14 : 9) * lvl * (S === 'herbst' ? .5 : 1)); for (let i = 0; i < 126; i++) { const c = i % 7, cx = side(), y = lerp(572, 885, r()), x = cx + r.range(-18, 18), q = r.range(17, 27) * k(y), co = cols[c % cols.length]; if (i < n) at(y, () => F.blume(p, x, y, q, co)) } }
+  list.sort((a, b) => a[0] - b[0]).forEach(o => o[1]()); return p
+}
+
+/** Steinmännchen: ein Stein je 100.000 eigener Life Points */
+const cc = new Map<string, Part>()
+export function cairnSprite(n: number, seed: string, snow: boolean): Part { const m = Math.min(n, 60), k = m + seed + snow; let p = cc.get(k); if (p) return p; const r = rng('stein' + seed); p = new Part('s', 0, 0, r); p.tone = grade; const piles = Math.ceil(m / 6); for (let q = 0; q < piles; q++) { const row = q < 4 ? 0 : 1, x0 = (q % 4 - Math.min(3, piles - 1) / 2) * 23 + row * 10, c = Math.min(6, m - q * 6); let y = row * 9; for (let i = 0; i < c; i++) { const w = lerp(13, 5, i / 6) * r.range(.88, 1.1), h = w * r.range(.62, .78); p.blob(ell(x0 + r.range(-1.6, 1.6), y - h * .5, w, h * .55, 9), r.pick(['#a9a498', '#b8b1a2', '#99968c', '#c0b7a4']), { rough: .8 }).line([[x0 - w * .5, y - h * .8], [x0 + w * .2, y - h * .88]], 1.1, snow ? SNOW : '#d9d3c4', { clip: true }); y -= h * .92 } } p.bake(2); if (cc.size > 12) cc.clear(); cc.set(k, p); return p }
+
+const LINE = '#6f7d4a'
+const FIND: Record<FindId, (p: Part) => void> = {
+  blume: p => { p.line([[-44, 4], [-8, 0], [26, -6]], 4, LINE).blob([[-22, 2], [-10, -15], [0, 0]], '#7f8f55', { rough: .8 }); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; p.blob(ell(40 + Math.cos(a) * 14, -9 + Math.sin(a) * 14, 9, 8, 7), '#f0e7da', { rough: .8, dry: .2 }) } p.blob(ell(40, -9, 7.5, 7.5, 7), '#cfa95c', { rough: .6 }) },
+  feder: p => { p.blob([[-40, 8], [-10, -13], [28, -20], [54, -15], [30, 3], [-6, 10]], '#93a3ab', { rough: 1.2 }).ticks(8, -5, 34, 9, 18, '#667883', { ang: -.9, fan: 0, len: 10 }).line([[-52, 12], [0, -3], [50, -14]], 2.6, '#e8e2d5') },
+  blatt: p => { p.blob([[-28, 4], [-14, -20], [10, -18], [22, -34], [30, -12], [54, -8], [32, 8], [30, 28], [8, 14], [-12, 18]], '#b8794a', { rough: 1.3 }).line([[-46, 8], [-20, 2], [40, -6]], 2.6, '#7d4f33').line([[4, -2], [18, -24]], 1.8, '#7d4f33').line([[8, 0], [24, 18]], 1.8, '#7d4f33') },
+  zapfen: p => { p.blob(ell(4, 0, 36, 19, 12), '#7f6147', { rough: 2 }); for (let i = -2; i < 3; i++) for (let j = -1; j < 2; j++) p.line([[i * 13 - 2, j * 10 + 4], [i * 13 + 5, j * 10 - 3], [i * 13 + 11, j * 10 + 4]], 2.6, i % 2 ? '#a3835f' : '#5b4431', { clip: true }) },
+  kastanie: p => { p.blob([[-24, 6], [-20, -18], [0, -26], [22, -18], [26, 6], [0, 20]], '#7a4a31', { rough: 1 }).blob(ell(2, 12, 15, 7, 8), '#d3bd98', { clip: true, rough: .8 }).line([[-12, -14], [2, -19]], 4, '#a9765a', { clip: true }) },
+  muschel: p => { p.blob([[-32, 14], [-34, -8], [-16, -26], [6, -29], [28, -18], [34, 4], [28, 14], [0, 20]], '#dfcdb8', { rough: 1.1 }); for (let i = -3; i < 4; i++) p.line([[0, 17], [i * 9, -24 + Math.abs(i) * 3]], 2, '#b99f8c', { clip: true }) },
+  schnecke: p => { p.blob(ell(2, -2, 29, 25, 13), '#c1a27f', { rough: 1 }).line([[24, 10], [10, 17], [-13, 9], [-15, -11], [3, -18], [15, -5], [5, 5], [-3, -2]], 3.4, '#85664a', { clip: true }) },
+  stein: p => { p.blob([[-32, 9], [-28, -11], [-4, -20], [26, -13], [34, 6], [4, 16]], '#a7a89f', { rough: 1.1 }).line([[-30, 1], [0, -5], [32, 0]], 3.4, '#dcd8cc', { clip: true }) },
+  beere: p => { p.line([[-48, 4], [-4, -2], [40, -13]], 3.4, '#6d5641'); for (const [x, y] of [[4, 13], [19, 9], [32, -1], [14, -17], [35, -23]] as Pt[]) p.line([[x - 5, y > 0 ? 0 : -6], [x, y]], 1.6, '#6d5641').blob(ell(x, y, 7.4, 7.2, 8), '#a5503f', { rough: .6 }).blob(ell(x - 2, y - 2, 2, 2, 5), '#e0b3a3', { rough: .2 }) },
+  klee: p => { p.line([[-42, 14], [-8, 7], [8, -2]], 3.4, LINE); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + .78, x = 12 + Math.cos(a) * 15, y = -4 + Math.sin(a) * 14; p.blob(ell(x, y, 13, 11.5, 9), '#7f9a5b', { rough: 1 }).line([[12, -4], [x + Math.cos(a) * 5, y + Math.sin(a) * 5]], 1.5, '#b9c79b') } },
+  knopf: p => { p.blob(ell(0, 0, 24, 23, 13), '#8296a2', { rough: .8 }).line(ell(0, 0, 17, 16, 12), 2, '#5f727e'); for (const [x, y] of [[-5, -5], [5, -5], [-5, 5], [5, 5]] as Pt[]) p.blob(ell(x, y, 2.6, 2.6, 6), '#3f4b53', { rough: .2, dry: 0 }) },
+  glas: p => { p.blob([[-26, 10], [-22, -12], [4, -21], [27, -9], [24, 11], [-2, 17]], '#9dbdb4', { rough: 1, a: .9 }).line([[-14, -7], [6, -13]], 4, '#dbe8e2', { clip: true }) },
+}
+const fc = new Map<string, Sprite>()
+export function findSprite(id: FindId): Sprite { let s = fc.get(id); if (!s) { const p = new Part('f', 0, 0, rng('fund' + id)); p.tone = c => c[0] === '#' ? mix(grade(c), c, .45) : c; FIND[id](p); p.bake(2); fc.set(id, s = { img: p.img!, x: p.x0, y: p.y0, w: p.x1 - p.x0, h: p.y1 - p.y0 }) } return s }

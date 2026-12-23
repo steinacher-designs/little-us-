@@ -36,7 +36,7 @@ export const bgOf = (id: string) => BG[[...id].reduce((a, c) => a + c.charCodeAt
 // Bilder werden nacheinander gemalt, damit lange Listen flüssig bleiben
 const queue: (() => void)[] = []; let running = false
 const pump = () => { const f = queue.shift(); if (!f) { running = false; return } f(); setTimeout(pump, 0) }
-const later = (f: () => void) => { queue.push(f); if (!running) { running = true; setTimeout(pump, 0) } return () => { const i = queue.indexOf(f); if (i >= 0) queue.splice(i, 1) } }
+export const later = (f: () => void) => { queue.push(f); if (!running) { running = true; setTimeout(pump, 0) } return () => { const i = queue.indexOf(f); if (i >= 0) queue.splice(i, 1) } }
 
 export function PetPic({ look, wear = null, bg, bust, ratio = 1, round, shadow, label, w = 160 }: { look: Look; wear?: string | null; bg?: string; bust?: boolean; ratio?: number; round?: boolean; shadow?: boolean; label?: string; w?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), key = JSON.stringify([look, wear, bg, bust, shadow])

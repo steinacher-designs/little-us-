@@ -8,6 +8,7 @@ import type { JournalEntry, Pet, World } from '../engine/types'
 import { ItemPic, PetFace, Photo, Sheet, date, nf, petName } from './kit'
 import { I } from './icons'
 import type { Go } from './app'
+import { Album } from './album'
 
 /** Stammbaum: Generationen von oben nach unten, Paare nebeneinander, Geschwister unter ihren Eltern. */
 export function layoutTree(w: World, species: string) {
@@ -30,11 +31,13 @@ export function Family({ go }: { go: Go }) {
 
 const KIND: Record<JournalEntry['kind'], string> = { geburt: 'Geburten', wachstum: 'Wachstum', landschaft: 'Landschaften', spaziergang: 'Unterwegs', foto: 'Fotos', nachricht: 'Nachrichten', erinnerung: 'Erinnerungen', zuzug: 'Einzüge', meilenstein: 'Meilensteine' }
 export function Journal({ go }: { go: Go }) {
-  const [f, setF] = useState<JournalEntry['kind'] | null>(null), [n, setN] = useState(40), [add, setAdd] = useState(false), all = [...S.world.journal].sort((a, b) => b.at - a.at), kinds = (Object.keys(KIND) as JournalEntry['kind'][]).filter(k => all.some(j => j.kind === k)), list = all.filter(j => !f || j.kind === f), months = new Map<string, JournalEntry[]>(); for (const j of list.slice(0, n)) { const k = date(j.at, { month: 'long', year: 'numeric' }); months.get(k)?.push(j) ?? months.set(k, [j]) }
+  const [tab, setTab] = useState<'album' | 'buch'>('album'), [f, setF] = useState<JournalEntry['kind'] | null>(null), [n, setN] = useState(40), [add, setAdd] = useState(false), all = [...S.world.journal].sort((a, b) => b.at - a.at), kinds = (Object.keys(KIND) as JournalEntry['kind'][]).filter(k => all.some(j => j.kind === k)), list = all.filter(j => !f || j.kind === f), months = new Map<string, JournalEntry[]>(); for (const j of list.slice(0, n)) { const k = date(j.at, { month: 'long', year: 'numeric' }); months.get(k)?.push(j) ?? months.set(k, [j]) }
   return <div class="page"><div class="row sp" style={{ padding: '0 6px' }}><h1 class="h1">Tagebuch</h1><button class="pill light" onClick={() => setAdd(true)}><I n="plus" s={16} />Erinnerung</button></div>
+    <div class="glass seg"><button class={tab === 'album' ? 'on' : ''} aria-pressed={tab === 'album'} onClick={() => setTab('album')}>Album</button><button class={tab === 'buch' ? 'on' : ''} aria-pressed={tab === 'buch'} onClick={() => setTab('buch')}>Alle Einträge</button></div>
+    {tab === 'album' ? <Album /> : <>
     <div class="glass seg scrollx"><button class={!f ? 'on' : ''} onClick={() => setF(null)}>Alles</button>{kinds.map(k => <button class={f === k ? 'on' : ''} aria-pressed={f === k} onClick={() => setF(k)}>{KIND[k]}</button>)}</div>
     {[...months].map(([m, js]) => <><h2 class="h2" style={{ padding: '12px 8px 0' }}>{m}</h2>{js.map(j => { const p = j.pet ? S.world.pets[j.pet] : null; return <article key={j.id} class="glass panel stack">{j.photo && <div class="card" style={{ borderRadius: 4 }}><Photo path={j.photo} alt={j.title} /></div>}<div class="row" style={{ alignItems: 'flex-start' }}>{p && <button class="face" aria-label={petName(p)} onClick={() => go('animals', p.id)}><PetFace p={p} /></button>}<div class="grow"><p class="h2">{j.kind === 'wachstum' && p?.name ? j.title.replace(/^.* ist jetzt/, `${p.name} ist jetzt`) : j.title}</p>{j.text && <p class="sm" style={{ marginTop: 2 }}>{j.text}</p>}<p class="soft xs" style={{ marginTop: 5 }}>{date(j.at, { weekday: 'long', day: 'numeric', month: 'long' })}{j.by && ['erinnerung', 'foto', 'nachricht', 'landschaft'].includes(j.kind) ? `, von ${j.by === S.me ? 'dir' : S.world.members[j.by]?.name}` : ''}</p></div>{j.kind === 'erinnerung' && j.by === S.me && <Del label="Erinnerung löschen" f={() => dispatch('unmemory', { id: j.id })} />}</div></article> })}</>)}
-    {list.length > n && <button class="pill glass wide" onClick={() => setN(n + 40)}>Ältere Einträge</button>}
+    {list.length > n && <button class="pill glass wide" onClick={() => setN(n + 40)}>Ältere Einträge</button>}</>}
     {add && <Memory close={() => setAdd(false)} />}</div>
 }
 function Del({ f, label }: { f: () => void; label: string }) { const [a, s] = useState(false); useEffect(() => { if (a) { const t = setTimeout(() => s(false), 3000); return () => clearTimeout(t) } }, [a]); return <button class={a ? 'pill terra' : 'round'} aria-label={label} onClick={() => a ? f() : s(true)}>{a ? 'Löschen' : <I n="bin" />}</button> }

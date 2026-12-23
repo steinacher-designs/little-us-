@@ -69,7 +69,7 @@ const handlers: H = {
   },
   movePet(w, d) { const p = w.pets[d.pet]; if (!p) return 'Tier nicht gefunden'; if (!w.habitats[d.habitat] || !SP[p.species].habitats.includes(d.habitat)) return 'Dieser Lebensraum passt nicht.'; p.habitat = d.habitat },
   buy(w, d) { const it = IT[d.item]; if (!it || !(d.n > 0)) return 'Unbekannter Gegenstand'; w.spent += it.price * d.n; w.inventory[d.item] = (w.inventory[d.item] ?? 0) + d.n },
-  place(w, d, e) { if (w.placements[d.id]) return 'Schon platziert'; if (!(w.inventory[d.item] > 0)) return `${IT[d.item]?.name ?? 'Gegenstand'} ist schon vergeben.`; w.inventory[d.item]--; w.placements[d.id] = { ...d, by: e.by } },
+  place(w, d, e) { if (w.placements[d.id]) return 'Schon platziert'; if (!(w.inventory[d.item] > 0)) return `${IT[d.item]?.name ?? 'Gegenstand'} ist schon vergeben.`; w.inventory[d.item]--; w.placements[d.id] = { ...d, by: e.by, at: e.at } },
   move(w, d) { const p = w.placements[d.id]; if (!p) return 'Wurde inzwischen eingepackt.'; p.x = d.x; p.y = d.y; p.flip = d.flip },
   unplace(w, d) { const p = w.placements[d.id]; if (!p) return 'Wurde schon eingepackt.'; w.inventory[p.item] = (w.inventory[p.item] ?? 0) + 1; delete w.placements[d.id] },
   habitat(w, d, e) { if (!HAB[d.id]) return 'Unbekannt'; if (w.habitats[d.id]) return 'War schon freigeschaltet.'; w.habitats[d.id] = e.at; w.spent += HAB[d.id].price; w.journal.push({ id: e.id, at: e.at, kind: 'landschaft', title: `${HAB[d.id].name} entdeckt`, text: HAB[d.id].blurb, by: e.by }) },
@@ -106,6 +106,7 @@ const handlers: H = {
     if (w.milestones[d.key]) return 'Schon verbucht'
     w.milestones[d.key] = { at: e.at, title: d.title, lp: d.lp }; w.earned += d.lp
     if (d.walk) w.journal.push({ id: e.id, at: e.at, kind: 'spaziergang', title: 'Gemeinsam unterwegs', text: d.title })
+    else if (d.key === 'baum') w.journal.push({ id: e.id, at: e.at, kind: 'meilenstein', title: 'Euer Baum ist da', text: 'Eine Million gemeinsame Schritte. Er steht in der Blumenwiese.' })
     else if (d.key.startsWith('welt:') || d.key.startsWith('woche:')) w.journal.push({ id: e.id, at: e.at, kind: 'meilenstein', title: d.title })
   },
   retag(w, d) { w.retags[d.workout] = d.sport },

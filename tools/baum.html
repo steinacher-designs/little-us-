@@ -1,0 +1,7 @@
+<!doctype html><body style="margin:0;background:#a9b58c"><canvas id=c width=1800 height=1240></canvas><script type=module>
+import {treeSprite,barkSprite} from '/src/art/tree.ts'
+const c=document.getElementById('c').getContext('2d'),S=['fruehling','sommer','herbst','winter'];
+const sz=[.34,.44,.55,.68,.8,.91,1];sz.forEach((s,i)=>{const p=treeSprite({size:s,season:S[i%4],snow:i%4==3,ini:['J','M'],rings:i},2),x=130+i*250;c.drawImage(p.img,x+p.x0,400+p.y0,p.x1-p.x0,p.y1-p.y0)})
+S.forEach((s,i)=>{const p=treeSprite({size:1,season:s,snow:s=='winter',ini:['Ö','S'],rings:3},2),x=200+i*300;c.drawImage(p.img,x+p.x0,800+p.y0,p.x1-p.x0,p.y1-p.y0)})
+c.drawImage(barkSprite(['J','L'],0),20,860,510,255);c.drawImage(barkSprite(['Ä','R'],3),560,860,510,255);c.drawImage(barkSprite(['S','M'],12),1100,860,510,255);document.title='ok'
+</script>

@@ -5,9 +5,10 @@ import { ANIMALS } from './animals'
 import { SP } from '../config/species'
 import { accessory } from './accessories'
 import { clamp, rng } from '../engine/rng'
+import type { Sprite } from './items'
 
-export type Anim = 'idle' | 'walk' | 'sleep' | 'eat' | 'joy' | 'love' | 'spin' | 'bow' | 'wave' | 'sing' | 'flip' | 'dance' | 'shy' | 'groom' | 'sniff' | 'wobble' | 'run' | 'swim' | 'climb' | 'stretch' | 'lift' | 'slide' | 'kick'
-export interface Pose { t: number; anim: Anim; p?: number; dir?: 1 | -1; look?: number; tired?: number; wag?: number }
+export type Anim = 'idle' | 'walk' | 'sleep' | 'eat' | 'joy' | 'love' | 'spin' | 'bow' | 'wave' | 'sing' | 'flip' | 'dance' | 'shy' | 'groom' | 'sniff' | 'wobble' | 'run' | 'swim' | 'climb' | 'stretch' | 'lift' | 'slide' | 'kick' | 'yawn' | 'shake' | 'peek' | 'nuzzle'
+export interface Pose { t: number; anim: Anim; p?: number; dir?: 1 | -1; look?: number; tired?: number; wag?: number; lean?: number; carry?: Sprite | null }
 const HEAD = new Set(['head', 'earL', 'earR'])
 
 export class Puppet {
@@ -28,6 +29,8 @@ export class Puppet {
     if (wear) for (const p of accessory(wear, R, r)) R.parts.push(p)
   }
   bake(px: number) { if (this.baked >= px * .9) return this; for (const p of [...this.rig.parts, ...this.front]) { p.bake(px) } this.baked = px; return this }
+  /** tatsächliche halbe Breite der Zeichnung, ohne dünne Schwanzspitzen */
+  get half() { let l = 0, r = 0; for (const p of this.rig.parts) { const k = p.role === 'tail' ? .72 : .94; l = Math.max(l, -p.x0 * k); r = Math.max(r, p.x1 * k) } return Math.max(this.rig.w, (l + r) / 2) }
   /** Höhe in Einheiten, inkl. Wachstum */
   get height() { return this.rig.h * this.scale }
 
@@ -36,6 +39,7 @@ export class Puppet {
     const slow = 1 - tired * .4 - (st >= 7 ? .25 : 0) + (st >= 1 && st <= 3 ? .25 : 0)
     let br = sin(t * 1.9 * slow) * .012, hx = 0, hy = sin(t * 1.9 * slow - .6) * 1.1, hr = sin(t * .53) * .035 + (po.look ?? 0) * .06, tail = sin(t * (1.6 + (po.wag ?? 0) * 7) * slow) * (.06 + (po.wag ?? 0) * .16), ear = sin(t * .9) * .02, arm = 0, legs = 0, by = 0, rot = 0, sx = 1, sy = 1, flip = 0, closed = 0
     const blink = (t * .21 % 1) < .03 || (t * .21 + .13) % 1 < .018 ? 1 : 0; closed = blink
+    { const q = (t * .083) % 1; if (q < .05) ear += Math.sin(q * 20 * Math.PI) * Math.sin(t * 34) * .16 }      // Ohrwackeln
     ear += tired * .16; hy += tired * 5; hr += tired * .05
     // eigene Leerlauf-Bewegung je Entwicklungsstufe
     if (a === 'idle') {
@@ -62,6 +66,12 @@ export class Puppet {
     if (a === 'love') { hr = sin(t * 2.4) * .1; closed = 1; tail = sin(t * 7) * .14; sx = 1.01 }
     if (a === 'shy') { hy += 8; hr = -.14; closed = .5; sx = .97 }
     if (a === 'groom') { hr = sin(t * 3.4) * .13; closed = 1; hy += 3 }
+    let gape = 0
+    if (a === 'yawn') { const q = Math.pow(sin(clamp(pr) * Math.PI), .7); hr = -.13 * q; hy -= 5 * q; closed = q > .25 ? 1 : 0; sy = 1 + .035 * q; ear += .12 * q; gape = q }
+    if (a === 'shake') { const q = sin(clamp(pr) * Math.PI); rot = sin(t * 36) * .042 * q; hr = sin(t * 36 + 1) * .1 * q; ear += sin(t * 36 + 2) * .3 * q; tail = sin(t * 30) * .22 * q; closed = q > .2 ? 1 : 0 }
+    if (a === 'peek') { const q = sin(clamp(pr) * Math.PI); hr = .1 * q + sin(t * .9) * .03; hx = 7 * q; hy -= 4 * q; rot = .025 * q; ear -= .06 * q }
+    if (a === 'nuzzle') { const q = sin(clamp(pr) * Math.PI); hx = 9 * q; hy += 3 + sin(t * 8) * 1.6 * q; hr = .07 * q; closed = sin(t * 1.7) > .2 ? 1 : 0; tail = sin(t * 6) * .13 }
+    rot += po.lean ?? 0
     if (a === 'wobble') rot = sin(t * 12) * .06
     if (a === 'wave') { arm = -1 - sin(t * 10) * .35; hr = .08; legs = 0; rot = sin(t * 5) * .03 }
     if (a === 'bow') { const q = sin(clamp(pr) * Math.PI); sy = 1 - q * .16; hy += q * 24; hr = q * .22; closed = q }
@@ -90,7 +100,10 @@ export class Puppet {
       put(p); c.restore()
       void eyesDone
     }
-    c.save(); headT(); this.eyes(c, closed, tired, a === 'joy' || a === 'love' || a === 'sing'); c.restore()
+    c.save(); headT(); this.eyes(c, closed, tired, a === 'joy' || a === 'love' || a === 'sing')
+    const mo = R.mouth, u = R.crown.w; if (gape > .12) { c.fillStyle = '#5a3a33'; c.beginPath(); c.ellipse(mo[0], mo[1] + u * .05 * gape, u * .085, u * .105 * gape, 0, 0, 7); c.fill(); c.fillStyle = '#b98078'; c.beginPath(); c.ellipse(mo[0], mo[1] + u * .1 * gape, u * .05, u * .04 * gape, 0, 0, 7); c.fill() }
+    if (po.carry) { const s = po.carry, z = Math.max(.34, u * .0155); c.translate(mo[0] + u * .1, mo[1] + 3); c.scale(z, z); c.drawImage(s.img, s.x, s.y, s.w, s.h) }
+    c.restore()
     for (const p of this.front) put(p)
     c.restore()
   }
