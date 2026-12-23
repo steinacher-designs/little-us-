@@ -8,6 +8,19 @@ import { itemSprite } from '../art/items'
 import type { Pet } from '../engine/types'
 import { SP } from '../config/species'
 import { I } from './icons'
+import { stage } from './stage'
+/** Schieberegler, der überall auf der Leiste greift. Das echte range-Feld bleibt darunter für Tastatur und VoiceOver. */
+export function Slider({ min, max, step, value, set, done, label }: { min: number; max: number; step: number; value: number; set: (v: number) => void; done?: (v: number) => void; label: string }) {
+  const d = useRef<{ x: number; from: number; off: number; on: boolean; v: number } | null>(null), box = useRef<HTMLDivElement>(null), T = 14, q = (value - min) / (max - min)
+  const at = (x: number) => { const r = box.current!.getBoundingClientRect(), u = Math.max(0, Math.min(1, (x - r.left - T) / (r.width - T * 2))); return Math.max(min, Math.min(max, min + Math.round(u * (max - min) / step) * step)) }
+  const put = (v: number) => { if (d.current && d.current.v !== v) { d.current.v = v; set(v) } }
+  return <div class="slide" ref={box}
+    onPointerDown={e => { const r = box.current!.getBoundingClientRect(), k = r.left + T + q * (r.width - T * 2); d.current = { x: e.clientX, from: value, off: Math.abs(e.clientX - k) < 30 ? e.clientX - k : 0, on: false, v: value }; try { box.current!.setPointerCapture(e.pointerId) } catch { /* synthetisch */ } }}
+    onPointerMove={e => { const s = d.current; if (!s) return; if (!s.on && Math.abs(e.clientX - s.x) > 3) s.on = true; if (s.on) put(at(e.clientX - s.off)) }}
+    onPointerUp={e => { const s = d.current; if (!s) return; if (!s.on) put(at(e.clientX - s.off)); d.current = null; if (s.v !== s.from) done?.(s.v) }}
+    onPointerCancel={() => { const s = d.current; d.current = null; if (s && s.v !== s.from) { if (s.on) done?.(s.v); else set(s.from) } }}>
+    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} onInput={e => set(+e.currentTarget.value)} onChange={e => done?.(+e.currentTarget.value)} /></div>
+}
 export const useStore = () => { const [, f] = useState(0); useLayoutEffect(() => subscribe(() => f(n => n + 1)), []); return S }
 export const nf = (n: number) => Math.round(n).toLocaleString('de-DE')
 export const short = (n: number) => n >= 1e9 ? (n / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' Mrd.' : n >= 1e6 ? (n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: n >= 1e7 ? 1 : 2 }) + ' Mio.' : n >= 1e5 ? Math.round(n / 1e3).toLocaleString('de-DE') + ' Tsd.' : nf(n)
@@ -52,12 +65,20 @@ export const Bars = ({ v, n = 4 }: { v: number; n?: number }) => <span class="ba
 /** Ebene über der ganzen App, damit Fenster nie mit einer Seite mitscrollen */
 export const Over = ({ children }: { children: ComponentChildren }) => { let el = document.getElementById('over'); if (!el) { el = document.createElement('div'); el.id = 'over'; document.body.append(el) } return createPortal(<div class="shell">{children}</div>, el) }
 export function Sheet({ close, children, title, clear }: { close: () => void; children: ComponentChildren; title?: string; clear?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null), y0 = useRef<number | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { stage.hold++; return () => { stage.hold-- } }, [])
+  // Fenster folgt dem Finger nach unten und schließt mit einem Wisch
+  useEffect(() => {
+    const el = ref.current!; let sy: number | null = null, sx = 0, dy = 0, t0 = 0, own = false
+    const a = (e: TouchEvent) => { sy = el.scrollTop <= 0 && !(e.target as Element).closest('.slide,textarea,.scrollx,.faces') ? e.touches[0].clientY : null; sx = e.touches[0].clientX; dy = 0; own = false; t0 = e.timeStamp }
+    const b = (e: TouchEvent) => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (!own) { if (dy > 6 && dy > Math.abs(e.touches[0].clientX - sx)) { own = true; sy += 6; dy -= 6; el.style.transition = 'none' } else { if (dy < -4 || Math.abs(e.touches[0].clientX - sx) > 10) sy = null; return } } if (e.cancelable) e.preventDefault(); el.style.transform = `translateY(${Math.max(0, dy)}px)` }
+    const c = (e: TouchEvent) => { if (!own) return; own = false; sy = null; el.style.transition = 'transform .24s cubic-bezier(.2,.8,.3,1)'; if (e.type === 'touchend' && (dy > 110 || (dy > 30 && dy / Math.max(1, e.timeStamp - t0) > .5))) { el.style.transform = 'translateY(105%)'; setTimeout(close, 190) } else el.style.transform = '' }
+    el.addEventListener('touchstart', a, { passive: true }); el.addEventListener('touchmove', b, { passive: false }); el.addEventListener('touchend', c); el.addEventListener('touchcancel', c)
+  }, [])
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }; addEventListener('keydown', k); ref.current?.focus(); return () => removeEventListener('keydown', k) }, [])
   return <Over>
     <div class="scrim" style={{ zIndex: 30 }} onClick={close} />
-    <div class={'sheet glass' + (clear ? ' clear' : '')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={{ outline: 'none' }}
-      onTouchStart={e => { y0.current = ref.current!.scrollTop <= 0 ? e.touches[0].clientY : null }} onTouchEnd={e => { if (y0.current != null && e.changedTouches[0].clientY - y0.current > 110 && ref.current!.scrollTop <= 0) close() }}>
+    <div class={'sheet glass' + (clear ? ' clear' : '')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={{ outline: 'none' }}>
       <div class="grab" />{title && <div class="row sp"><h2 class="h1" style={{ fontSize: 22 }}>{title}</h2><button class="round" aria-label="Schließen" onClick={close}><I n="close" /></button></div>}{children}
     </div></Over>
 }

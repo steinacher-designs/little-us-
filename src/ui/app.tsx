@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { S, closeWorld, dispatch, openTest, playAs, restore, setEnv, simulate, skipDays, toast } from '../sync/store'
 import { sampleWorld } from '../sync/sample'
 import { stage } from './stage'
-import { useStore, nf, short, dur, PetPic, Sheet, Over, bgOf } from './kit'
+import { useStore, nf, short, dur, PetPic, Sheet, Slider, Over, bgOf } from './kit'
 import { I } from './icons'
 import { Home } from './home'
 import { ActivityPage } from './activity'
@@ -69,7 +69,7 @@ function Welcome() {
 function Start() {
   const me = S.world.members[S.me], [name, setN] = useState(''), [goal, setG] = useState<number>(GAME.defaultGoal), [pick, setPick] = useState<string | null>(null), wait = S.mode === 'cloud' && !S.lastSync
   return <><Poster /><div class="veil" /><div class="shell">{wait ? <div class="on-foot glass"><p>{S.online && !S.syncError ? 'Eure Welt wird geladen …' : 'Gerade keine Verbindung. Sobald du online bist, geht es weiter.'}</p>{S.syncError && <p class="soft sm">{S.syncError}</p>}<button class="link sm" onClick={() => void closeWorld()}>Zurück</button></div>
-    : !me ? <div class="on-foot glass"><h1 class="h1">Wer bist du?</h1><label class="fl">Name<input class="f" maxLength={24} value={name} onInput={e => setN(e.currentTarget.value)} autocomplete="given-name" /></label><label class="fl"><span class="row sp"><span>Dein Tagesziel</span><span class="num" style={{ color: 'var(--text)' }}>{nf(goal)} Life Points</span></span><input type="range" min={GAME.goalRange[0]} max={GAME.goalRange[1]} step="500" value={goal} onInput={e => setG(+e.currentTarget.value)} /></label><p class="soft sm">1 Schritt ist 1 Life Point. Radfahren, Krafttraining und alles andere zählt nach Dauer. Du kannst das Ziel jederzeit ändern.</p><button class="pill light wide" disabled={!name.trim()} onClick={() => dispatch('join', { name: name.trim(), goal, tint: '' })}>Weiter</button></div>
+    : !me ? <div class="on-foot glass"><h1 class="h1">Wer bist du?</h1><label class="fl">Name<input class="f" maxLength={24} value={name} onInput={e => setN(e.currentTarget.value)} autocomplete="given-name" /></label><label class="fl"><span class="row sp"><span>Dein Tagesziel</span><span class="num" style={{ color: 'var(--text)' }}>{nf(goal)} Life Points</span></span><Slider min={GAME.goalRange[0]} max={GAME.goalRange[1]} step={500} value={goal} set={setG} label="Tagesziel" /></label><p class="soft sm">1 Schritt ist 1 Life Point. Radfahren, Krafttraining und alles andere zählt nach Dauer. Du kannst das Ziel jederzeit ändern.</p><button class="pill light wide" disabled={!name.trim()} onClick={() => dispatch('join', { name: name.trim(), goal, tint: '' })}>Weiter</button></div>
       : <div class="page" style={{ paddingTop: 'calc(var(--st) + 26px)' }}><h1 class="h1">Wer zieht bei euch ein?</h1><p style={{ padding: '0 8px 6px' }}>Das erste Tier gehört euch beiden. Alle weiteren Arten lernt ihr mit der Zeit kennen.</p><div class="grid2">{SPECIES.map(s => <button class="card glass" onClick={() => setPick(s.id)}><PetPic look={lookNew(sample(s.id))} bg={bgOf(s.id)} label={s.name} /><span class="cap"><span class="h2">{s.name}</span><span class="soft xs">{s.blurb}</span></span></button>)}</div></div>}
     {pick && <AdoptSheet species={pick} first close={() => setPick(null)} done={() => setPick(null)} />}<Toasts /></div></>
 }

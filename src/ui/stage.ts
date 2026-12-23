@@ -26,17 +26,17 @@ const MOOD: Record<string, Anim> = { run: 'run', walk: 'walk', ride: 'run', lift
 
 export class Stage {
   c!: CanvasRenderingContext2D; el!: HTMLCanvasElement; scene: Scene | null = null; mode: Mode = { kind: 'home' }; actors = new Map<string, Actor>(); props: Prop[] = []; marks: Mark[] = []; cam = 0; camT: number | null = null; tool: Tool = null
-  off = false; heroPx = 0; w = 0; h = 0; k = 1; oy = 0; dpr = 1; raf = 0; t = 0; last = 0; heroId: string | null = null; slow = false; sel: string | null = null; ghost: { item: string; x: number; y: number; flip: boolean } | null = null; petted = new Map<string, number>(); sig = ''; still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  off = false; hold = 0; fresh = 3; vc = 0; mt = 0; heroPx = 0; w = 0; h = 0; k = 1; oy = 0; dpr = 1; raf = 0; t = 0; last = 0; heroId: string | null = null; slow = false; sel: string | null = null; ghost: { item: string; x: number; y: number; flip: boolean } | null = null; petted = new Map<string, number>(); sig = ''; still = matchMedia('(prefers-reduced-motion: reduce)').matches
   onDrag: (on: boolean) => void = () => {}; onPet: (id: string) => void = () => {}; onTool: () => void = () => {}; onSelect: (id: string | null) => void = () => {}
   private down: { x: number; y: number; cam: number; id: string | null; place: string | null; moved: boolean; rub: number; t: number; px: number; py: number } | null = null
   mount(el: HTMLCanvasElement) {
     this.el = el; this.c = el.getContext('2d')!; const ro = new ResizeObserver(() => this.size()); ro.observe(el); this.size()
     const pos = (e: PointerEvent) => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / this.k, (e.clientY - r.top - this.oy) / this.k] as const }
     el.onpointerdown = e => { try { el.setPointerCapture(e.pointerId) } catch { /* synthetische Ereignisse */ } this.pd(...pos(e)) }; el.onpointermove = e => this.pm(...pos(e)); el.onpointerup = e => this.pu(...pos(e)); el.onpointercancel = () => { this.down = null; if (this.ghost) { this.ghost = null; this.onDrag(false) } }
-    const loop = (ms: number) => { this.raf = requestAnimationFrame(loop); if (document.visibilityState !== 'visible' || this.off) return; const gap = this.slow ? 90 : this.still ? 200 : 15; if (ms - this.last < gap) return; const dt = Math.min(.1, (ms - this.last) / 1000); this.last = ms; this.t += this.still ? dt * .25 : dt; this.step(dt); this.draw() }
+    const loop = (ms: number) => { this.raf = requestAnimationFrame(loop); if (document.visibilityState !== 'visible' || this.off) return; if (this.slow && this.fresh <= 0) return; const busy = this.down || this.tool || this.ghost || this.camT != null || Math.abs(this.vc) > 6 || Math.abs(this.oyT - this.oy) > .5, gap = this.still ? 200 : this.hold ? 110 : busy ? 14 : 30; if (ms - this.last < gap) return; this.fresh--; const dt = Math.min(.1, (ms - this.last) / 1000); this.last = ms; this.t += this.still ? dt * .25 : dt; this.step(dt); this.draw() }
     this.raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(this.raf); ro.disconnect() }
   }
-  size() { const r = this.el.getBoundingClientRect(); if (!r.width || !r.height) return; this.dpr = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.el.width = Math.round(r.width * this.dpr); this.el.height = Math.round(r.height * this.dpr); this.k = Math.max(r.height / WORLD.h, r.width / WORLD.w); this.oy = this.oyT; this.cam = clamp(this.cam, 0, this.maxCam); if (!this.actors.size) this.cam = this.maxCam / 2 }
+  size() { const r = this.el.getBoundingClientRect(); if (!r.width || !r.height) return; this.fresh = 3; this.dpr = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.el.width = Math.round(r.width * this.dpr); this.el.height = Math.round(r.height * this.dpr); this.k = Math.max(r.height / WORLD.h, r.width / WORLD.w); this.oy = this.oyT; this.cam = clamp(this.cam, 0, this.maxCam); if (!this.actors.size) this.cam = this.maxCam / 2 }
   get maxCam() { return Math.max(0, WORLD.w - this.w / this.k) } get vis() { return this.w / this.k }
   /** Standlinie des ausgewählten Tieres: knapp über den Bedienelementen */
   get oy0() { return (this.h - WORLD.h * this.k) * .62 }
@@ -53,7 +53,7 @@ export class Stage {
   setMode(m: Mode, hero: string | null) { const hab = this.habitat; this.mode = m; this.heroId = hero; this.sel = null; this.ghost = null; if (this.habitat !== hab) { this.actors.clear(); this.props = []; this.tool = null } this.sync(true) }
   /** Spielstand übernehmen */
   sync(force = false) {
-    const sig = [this.habitat, S.world.order.length, S.total, Math.floor(S.now / 3e4), this.mode.kind, this.heroId, JSON.stringify(Object.values(S.world.pets).map(p => [p.habitat, p.wear, p.last.rest?.at]))].join(); if (!force && sig === this.sig) return; this.sig = sig
+    const sig = [this.habitat, S.world.order.length, S.total, Math.floor(S.now / 3e4), this.mode.kind, this.heroId, JSON.stringify(Object.values(S.world.pets).map(p => [p.habitat, p.wear, p.last.rest?.at]))].join(); if (!force && sig === this.sig) return; this.sig = sig; this.fresh = 3
     const w = S.world, here = this.mode.kind === 'still' ? [] : Object.values(w.pets).filter(p => p.habitat === this.habitat).slice(0, 14), lw = lastWorkout(S.activity, activeMembers(w).map(m => m.id), S.now), mood = lw ? MOOD[(SPORT[lw.sport] ?? SPORT.andere).mood] : null
     for (const id of this.actors.keys()) if (!here.some(p => p.id === id)) this.actors.delete(id)
     here.forEach((p, i) => {
@@ -80,7 +80,8 @@ export class Stage {
     if (r < (calm ? .16 : tr === 'unabhängig' ? .55 : .36)) go(hero ? 95 : 240); else if (r < .5) { a.anim = 'groom'; a.until = this.t + 3 } else { a.anim = 'idle'; a.until = this.t + 3 + Math.random() * 5 }
   }
   private step(dt: number) {
-    this.oy += (this.oyT - this.oy) * (this.still ? 1 : Math.min(1, dt * 9))
+    this.oy += (this.oyT - this.oy) * (this.still || this.mode.kind === 'still' ? 1 : Math.min(1, dt * 9))
+    if (!this.down && Math.abs(this.vc) > 6) { this.cam = clamp(this.cam + this.vc * dt, 0, this.maxCam); this.vc *= Math.exp(-dt * 4.5) }
     if (this.camT != null) { this.cam += (this.camT - this.cam) * Math.min(1, dt * 4); if (Math.abs(this.cam - this.camT) < 1) this.camT = null }
     for (const a of this.actors.values()) {
       if (!this.pet(a)) continue
@@ -115,15 +116,15 @@ export class Stage {
   // ───── Berührung ─────
   hitPet(x: number, y: number): Actor | null { let best: Actor | null = null; for (const a of [...this.actors.values()].sort((p, q) => q.y - p.y)) { if (a.hidden) continue; const hero = a.id === this.heroId && this.mode.kind === 'home', z = (hero ? this.hz(a) : a.scale * this.zAt(a.y)) * (.42 + .58 * a.look.g), r = puppet(a.look, this.pet(a)?.wear ?? null, z * this.k * this.dpr).rig, X = x + this.cam; if (X > a.x - r.w * z - 14 && X < a.x + r.w * z + 14 && y < a.y + 16 && y > a.y - r.h * z - 14) { best = a; break } } return best }
   hitPlace(x: number, y: number) { return Object.values(S.world.placements).filter(p => p.habitat === this.habitat).sort((a, b) => b.y - a.y).find(p => { const s = itemSprite(p.item)!, z = this.pz(p.y, p.item), X = x + this.cam; return X > p.x + s.x * z - 8 && X < p.x + (s.x + s.w) * z + 8 && y > p.y + s.y * z - 8 && y < p.y + (s.y + s.h) * z + 8 })?.id ?? null }
-  private pd(x: number, y: number) { const ed = this.mode.kind === 'visit' && this.mode.edit, a = ed ? null : this.hitPet(x, y); this.camT = null; this.down = { x, y, cam: this.cam, id: a?.id ?? null, place: ed ? this.hitPlace(x, y) : null, moved: false, rub: 0, t: this.t, px: x + this.cam, py: y } }
+  private pd(x: number, y: number) { const ed = this.mode.kind === 'visit' && this.mode.edit, a = ed ? null : this.hitPet(x, y); this.camT = null; this.vc = 0; this.down = { x, y, cam: this.cam, id: a?.id ?? null, place: ed ? this.hitPlace(x, y) : null, moved: false, rub: 0, t: this.t, px: x + this.cam, py: y } }
   private pm(x: number, y: number) {
     const d = this.down; if (!d) return; const X = x + this.cam, mv = Math.hypot(X - d.px, y - d.py); if (Math.hypot(x - d.x, y - d.y) > 7) d.moved = true; d.px = X; d.py = y; if (!d.moved) return
     if (d.place && this.sel === d.place) { const p = S.world.placements[d.place]; if (!this.ghost && p) { this.ghost = { item: p.item, x: p.x, y: p.y, flip: p.flip }; this.onDrag(true) } if (this.ghost) { this.ghost.x = clamp(X, 30, WORLD.w - 30); this.ghost.y = clamp(y + 20, 545, 860) } return }
     if (d.id) { d.rub += mv; if (this.tool?.kind === 'brush') { this.tool.done = clamp(this.tool.done + mv / 1500); const a = this.actors.get(d.id); if (a && a.anim !== 'groom') this.act(d.id, 'groom', 1.4); if (this.tool.done >= 1) { this.finishBrush(d.id) } this.onTool(); return } if (d.rub > 60) { const a = this.actors.get(d.id)!; if (a.anim !== 'love' || a.until - this.t < .4) this.act(d.id, 'love', 1.6); this.stroke(d.id) } return }
-    if (this.maxCam > 0) this.cam = clamp(d.cam - (x - d.x), 0, this.maxCam)
+    if (this.maxCam > 0) { const n = performance.now(), o = this.cam; this.cam = clamp(d.cam - (x - d.x), 0, this.maxCam); this.vc = this.vc * .5 + (this.cam - o) / Math.max(.006, (n - this.mt) / 1000) * .5; this.mt = n }
   }
   private pu(x: number, y: number) {
-    const d = this.down; this.down = null; if (!d) return
+    const d = this.down; this.down = null; if (performance.now() - this.mt > 90) this.vc = 0; if (!d) return
     if (this.ghost && d.place) { const g = this.ghost; this.ghost = null; this.onDrag(false); dispatch('move', { id: d.place, x: Math.round(g.x), y: Math.round(g.y), flip: g.flip }); return }
     if (d.moved) return
     if (this.mode.kind === 'visit' && this.mode.edit) { this.sel = d.place; this.onSelect(d.place); return }

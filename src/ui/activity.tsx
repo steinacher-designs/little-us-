@@ -4,7 +4,7 @@ import { LP, SPORT, SPORTS } from '../config/activities'
 import type { DayRow, Scored } from '../engine/activity'
 import { activeMembers, lpOf, nextMilestone } from '../engine/sim'
 import { addDays, dayKey, dayStart, weekKey } from '../engine/rng'
-import { Bars, Sheet, Ticks, date, dur, km, nf, short } from './kit'
+import { Bars, Sheet, Ticks, date, dur, km, nf, short, Slider } from './kit'
 import { I, SportIcon } from './icons'
 import type { Go } from './app'
 const COL = ['#f1efe7', '#9dbccb']
@@ -73,7 +73,7 @@ export function AddSheet({ close }: { close: () => void }) {
     {k === 'sport' ? <>
       <label class="fl">Art<select class="f" value={s} onChange={e => setS(e.currentTarget.value)}>{SPORTS.map(x => <option value={x.id}>{x.name}</option>)}</select></label>
       <div class="grid2"><label class="fl">Tag<input class="f" type="date" max={dayKey(S.now)} value={day} onInput={e => e.currentTarget.value && setDay(e.currentTarget.value)} /></label><label class="fl">Beginn<input class="f" type="time" value={time} onInput={e => e.currentTarget.value && setT(e.currentTarget.value)} /></label></div>
-      <label class="fl"><span class="row sp"><span>Dauer</span><span class="num" style={{ color: 'var(--text)' }}>{dur(min)}</span></span><input type="range" min="5" max={LP.maxMinutes} step="5" value={min} onInput={e => setM(+e.currentTarget.value)} /></label>
+      <label class="fl"><span class="row sp"><span>Dauer</span><span class="num" style={{ color: 'var(--text)' }}>{dur(min)}</span></span><Slider min={5} max={LP.maxMinutes} step={5} value={min} set={setM} label="Dauer" /></label>
       {sp.perKm && <label class="fl">Distanz in km, wenn bekannt<input class="f" inputMode="decimal" value={dist} onInput={e => setDist(e.currentTarget.value)} placeholder="z. B. 18,5" /></label>}
       {sp.stepBased && <p class="soft sm">Bei {sp.name} zählen deine Schritte bereits. Sind für den Tag Schritte da, kommt hier nichts doppelt dazu.</p>}
       <button class="pill light wide" disabled={fut} onClick={() => { const q = parseFloat(dist.replace(',', '.')); void addWorkout({ sport: s, start, mins: min, dist: sp.perKm && q > 0 ? Math.min(500, q) * 1000 : undefined }); close() }}>{fut ? 'Liegt in der Zukunft' : 'Speichern'}</button>
