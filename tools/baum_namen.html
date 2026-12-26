@@ -1,0 +1,5 @@
+<!doctype html><body style="margin:0;background:#a9b58c"><canvas id=c width=1560 height=880></canvas><script type=module>
+import {treeSprite,barkSprite} from '/src/art/tree.ts'
+const c=document.getElementById('c').getContext('2d'),N=['J','M','Ä','S','K','L'];
+for(let n=1;n<=6;n++){const i=N.slice(0,n),x=(n-1)*260;c.drawImage(barkSprite(i,n>3?2:0),x+5,10,250,125);const p=treeSprite({size:1,season:'winter',snow:false,ini:i,rings:0},2);c.save();c.beginPath();c.rect(x,140,258,730);c.clip();c.drawImage(p.img,x+130+p.x0*2.2,860+p.y0*2.2,(p.x1-p.x0)*2.2,(p.y1-p.y0)*2.2);c.restore()}
+document.title='ok'</script>

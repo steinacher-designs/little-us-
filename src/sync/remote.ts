@@ -9,6 +9,7 @@ const sb = () => { if (!supabase) throw new Error('Backend nicht eingerichtet');
 const ok = <T,>(r: { data: T; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data }
 export interface IngestResult { ok: boolean; tage: number; trainings: number; uebersprungen: number; beispiel: string | null; meldung: string }
 export interface HealthStatus { created: string; last: string | null; info: IngestResult | null }
+export interface WorldInfo { id: string; names: string[] }
 type Row = Record<string, unknown>
 const PAGE = 1000
 
@@ -18,10 +19,16 @@ export const remote = {
   async signIn(email: string, password: string) { const { error } = await sb().auth.signInWithPassword({ email, password }); if (error) throw error },
   signOut: () => sb().auth.signOut({ scope: 'local' }),
   reset: async (email: string) => { const { error } = await sb().auth.resetPasswordForEmail(email); if (error) throw error },
-  myWorld: async () => ok(await sb().from('world_members').select('world_id').limit(1))?.[0]?.world_id as string | undefined,
-  createWorld: async () => ok(await sb().rpc('create_world')) as string,
-  invite: async () => ok(await sb().rpc('create_invite')) as string,
-  join: async (code: string) => ok(await sb().rpc('join_world', { code })) as string | null,
+  /** alle eigenen Welten, die älteste zuerst, mit den Namen der anderen */
+  async worlds(me: string): Promise<WorldInfo[]> {
+    const m = ok(await sb().from('world_members').select('world_id,user_id,joined_at').order('joined_at').limit(PAGE)) as { world_id: string; user_id: string }[], mine = [...new Set(m.filter(x => x.user_id === me).map(x => x.world_id))]
+    const ev = mine.length ? ok(await sb().from('events').select('world_id,by,type,data,seq').in('type', ['join', 'member']).in('world_id', mine).order('seq').limit(PAGE)) as { world_id: string; by: string; data: { name?: string } }[] : [], name = new Map<string, string>(); for (const e of ev) if (e.data.name) name.set(e.world_id + e.by, e.data.name)
+    return mine.map(id => ({ id, names: m.filter(x => x.world_id === id && x.user_id !== me).map(x => name.get(id + x.user_id) ?? 'jemand Neues') }))
+  },
+  createWorld: async () => ok(await sb().rpc('new_world')) as string,
+  invite: async (world: string) => ok(await sb().rpc('invite_to', { p_world: world })) as string,
+  join: async (code: string) => ok(await sb().rpc('join_with', { p_code: code })) as string | null,
+  leave: async (world: string) => { ok(await sb().rpc('leave_world', { p_world: world })) },
   // Apple Kurzbefehle
   issueKey: async () => ok(await sb().rpc('issue_health_key')) as string,
   revokeKey: async () => { ok(await sb().rpc('revoke_health_key')) },
@@ -31,7 +38,7 @@ export const remote = {
   // Web-Push (optional, Supabase Edge Function „notify“)
   savePush: async (user: string, sub: PushSubscriptionJSON, prefs: unknown) => { ok(await sb().from('push_subs').upsert({ endpoint: sub.endpoint, user_id: user, keys: sub.keys, prefs, updated_at: new Date().toISOString() })) },
   dropPush: async (endpoint: string) => { ok(await sb().from('push_subs').delete().eq('endpoint', endpoint)) },
-  notify: async (kind: string) => { await sb().functions.invoke('notify', { body: { kind } }) },
+  notify: async (kind: string, world: string) => { await sb().functions.invoke('notify', { body: { kind, world } }) },
   async pull(world: string, since: number): Promise<GameEvent[]> {
     const out: GameEvent[] = []
     for (;;) {
@@ -42,8 +49,8 @@ export const remote = {
   async push(world: string, ev: GameEvent[]) {
     for (let i = 0; i < ev.length; i += 100) ok(await sb().from('events').insert(ev.slice(i, i + 100).map(e => ({ world_id: world, seq: 0, id: e.id, type: e.type, data: e.data, by: e.by, at: Math.round(e.at) }))))
   },
-  async pullActivity(since: string | null) {
-    const page = async (t: string, cols: string) => { const out: Row[] = []; for (;;) { let q = sb().from(t).select(cols).order('updated_at').order(t === 'workouts' ? 'id' : 'day').range(out.length, out.length + PAGE - 1); if (since) q = q.gt('updated_at', since); const rows = ok(await q) as unknown as Row[]; out.push(...rows); if (rows.length < PAGE) return out } }
+  async pullActivity(since: string | null, users: string[]) {
+    const page = async (t: string, cols: string) => { const out: Row[] = []; for (;;) { let q = sb().from(t).select(cols).in('user_id', users).order('updated_at').order(t === 'workouts' ? 'id' : 'day').range(out.length, out.length + PAGE - 1); if (since) q = q.gt('updated_at', since); const rows = ok(await q) as unknown as Row[]; out.push(...rows); if (rows.length < PAGE) return out } }
     const [d, w] = await Promise.all([page('step_days', 'user_id,day,steps,hours,updated_at'), page('workouts', 'user_id,id,sport,start_ms,end_ms,mins,day,dist,steps,source,manual,deleted,updated_at')])
     const cur = [...d, ...w].reduce((m, r) => (r.updated_at as string) > m ? r.updated_at as string : m, since ?? '')
     return {
@@ -63,8 +70,8 @@ export const remote = {
   },
   uploadPhoto: async (path: string, blob: Blob) => { const { error } = await sb().storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }); if (error && !/exists|duplicate/i.test(error.message)) throw error },
   photo: async (path: string) => { const { data, error } = await sb().storage.from('photos').download(path); if (error) throw error; return data },
-  async deleteAccount(world: string | null, me: string) {
-    if (world) for (;;) { const { data, error } = await sb().storage.from('photos').list(`${world}/${me}`, { limit: 100 }); if (error) throw error; if (!data.length) break; const r = await sb().storage.from('photos').remove(data.map(f => `${world}/${me}/${f.name}`)); if (r.error) throw r.error; if (!r.data?.length) throw new Error('Fotos konnten nicht gelöscht werden') }
+  async deleteAccount(worlds: string[], me: string) {
+    for (const world of worlds) for (;;) { const { data, error } = await sb().storage.from('photos').list(`${world}/${me}`, { limit: 100 }); if (error) throw error; if (!data.length) break; const r = await sb().storage.from('photos').remove(data.map(f => `${world}/${me}/${f.name}`)); if (r.error) throw r.error; if (!r.data?.length) throw new Error('Fotos konnten nicht gelöscht werden') }
     ok(await sb().rpc('delete_my_account')); await sb().auth.signOut({ scope: 'local' })
   },
 }

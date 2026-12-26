@@ -24,12 +24,13 @@ type H = { [K in EventType]: (w: World, d: EventData[K], e: GameEvent) => string
 const handlers: H = {
   join(w, d, e) {
     const old = w.members[e.by]
-    if (!old && Object.values(w.members).filter(m => !m.left).length >= 2) return 'Die Welt ist schon zu zweit.'
+    if ((!old || old.left) && Object.values(w.members).filter(m => !m.left).length >= GAME.maxMembers) return 'Diese Welt ist schon voll.'
+    if (old?.left) w.legacyLP -= old.leftLP ?? 0                   // wieder dabei: die eigenen Tage zählen wieder selbst, nicht doppelt
     w.members[e.by] = { id: e.by, name: d.name, goal: d.goal, tint: d.tint, joinedAt: old?.joinedAt ?? e.at, pauses: old?.pauses ?? [] }
     if (!w.createdAt) w.createdAt = e.at
   },
   member(w, d, e) { const m = w.members[e.by]; if (!m) return 'Unbekannte Person'; Object.assign(m, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined))) },
-  leave(w, d, e) { const m = w.members[e.by]; if (!m || m.left) return 'Schon verlassen'; m.left = true; m.name = 'Ehemals dabei'; w.legacyLP += Math.max(0, d.lp); w.chat = w.chat.filter(c => c.by !== e.by); w.notes = w.notes.filter(c => c.by !== e.by); w.journal = w.journal.filter(j => j.by !== e.by || !['foto', 'nachricht', 'erinnerung'].includes(j.kind)) },
+  leave(w, d, e) { const m = w.members[e.by]; if (!m || m.left) return 'Schon verlassen'; m.left = true; m.name = 'Ehemals dabei'; m.leftLP = Math.max(0, d.lp); w.legacyLP += m.leftLP; w.chat = w.chat.filter(c => c.by !== e.by); w.notes = w.notes.filter(c => c.by !== e.by); w.journal = w.journal.filter(j => j.by !== e.by || !['foto', 'nachricht', 'erinnerung'].includes(j.kind)) },
   pause(w, d, e) {
     if (!d.day) return
     const m = w.members[e.by]; if (!m) return 'Unbekannte Person'

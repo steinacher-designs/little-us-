@@ -97,11 +97,11 @@ export function due(w: World, s: Activity, now: number, by: string): GameEvent[]
     const d = addDays(today, -i); if (d < start) break
     const hit = ms.filter(m => d >= dayKey(m.joinedAt) && lpOf(s, m.id, d) >= m.goal)
     for (const m of hit) ms_(`tag:${d}:${m.id}`, `${m.name} hat das Tagesziel erreicht`, R.personalGoal)
-    if (ms.length === 2 && hit.length === 2) ms_(`paar:${d}`, `Ihr habt beide euer Ziel erreicht: ${dayTotal(w, s, d).toLocaleString('de-DE')} Life Points.`, R.sharedGoal, true)
+    if (ms.length > 1 && hit.length === ms.length) ms_(`paar:${d}`, `Ihr habt ${ms.length === 2 ? 'beide' : 'alle'} euer Ziel erreicht: ${dayTotal(w, s, d).toLocaleString('de-DE')} Life Points.`, R.sharedGoal, true)
   }
   for (const wk of [weekKey(today), addDays(weekKey(today), -7)]) {
     let t = 0, g = 0; for (let i = 0; i < 7; i++) { const d = addDays(wk, i); for (const m of ms) { t += lpOf(s, m.id, d); if (!paused(m, d)) g += m.goal } }
-    if (g && t >= g * .8 && addDays(wk, 6) >= start) ms_(`woche:${wk}`, 'Wochenziel gemeinsam geschafft', R.week)
+    if (g && t >= g * .8 && addDays(wk, 6) >= start) ms_(`woche:${wk}`, ms.length > 1 ? 'Wochenziel gemeinsam geschafft' : 'Wochenziel geschafft', R.week)
   }
   for (const [n, sd] of GAME.longTerm) if (total >= n) ms_(`welt:${n}`, `${n.toLocaleString('de-DE')} gemeinsame Life Points`, sd)
   out.push(...treeDue(w, s, now, by))

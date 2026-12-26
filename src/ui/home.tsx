@@ -20,20 +20,20 @@ import type { Go } from './app'
 
 const CARE: Record<string, string> = { feed: 'Gefüttert', play: 'Gespielt', care: 'Gepflegt', rest: 'Schlafen gelegt', pet: 'Gestreichelt' }
 // Was heute schon angenommen oder gezeigt wurde, merkt sich nur dieses Gerät
-const mark = (k: string) => { try { return localStorage.getItem('lu-' + k) } catch { return null } }, setMark = (k: string, v: string) => { try { localStorage.setItem('lu-' + k, v) } catch { /* privat */ } }
+const mark = (k: string) => { try { return localStorage.getItem('lu-' + k + (S.worldId ?? '')) } catch { return null } }, setMark = (k: string, v: string) => { try { localStorage.setItem('lu-' + k + (S.worldId ?? ''), v) } catch { /* privat */ } }
 /** Hält das Tier heute etwas im Maul? Ein Fundstück, oder eine Blume, wenn die andere Person schon da war. */
 function gift(id: string): { item: FindId; find: boolean } | null {
   const w = S.world, day = dayKey(S.now), p = w.pets[id], f = findOf(w, S.activity, day, S.now); if (!p || p.bornAt > S.now - 2592e5) return null
   if (f?.pet === id && mark('fund') !== S.me + day) return { item: f.item, find: true }
-  const acts = Object.values(p.last).filter(x => x && dayKey(x.at) === day), other = activeMembers(w).find(m => m.id !== S.me); if (other && acts.some(x => x!.by === other.id) && !acts.some(x => x!.by === S.me) && mark('blume') !== S.me + day + id) { const m = new Date(S.now).getMonth(); return { item: m > 10 || m < 2 ? 'beere' : m > 7 ? 'blatt' : 'blume', find: false } }
+  const acts = Object.values(p.last).filter(x => x && dayKey(x.at) === day), others = activeMembers(w).filter(m => m.id !== S.me).map(m => m.id); if (acts.some(x => others.includes(x!.by)) && !acts.some(x => x!.by === S.me) && mark('blume') !== S.me + day + id) { const m = new Date(S.now).getMonth(); return { item: m > 10 || m < 2 ? 'beere' : m > 7 ? 'blatt' : 'blume', find: false } }
   return null
 }
 /** ein leiser Satz über das Tier, nie ein Vorwurf */
 function whisper(id: string, g: ReturnType<typeof gift>): string {
-  const w = S.world, p = w.pets[id], n = petName(p), day = dayKey(S.now), T = timeline(w, S.activity, S.now), y = T.find(d => d.d === addDays(day, -1)), t = T[T.length - 1], f = findOf(w, S.activity, day, S.now)
+  const w = S.world, p = w.pets[id], n = petName(p), N = activeMembers(w).length, day = dayKey(S.now), T = timeline(w, S.activity, S.now), y = T.find(d => d.d === addDays(day, -1)), t = T[T.length - 1], f = findOf(w, S.activity, day, S.now)
   if (g) return g.find ? `${n} hat ${FINDS[g.item].name} gefunden.` : `${n} wartet mit ${{ blume: 'einer Blume', beere: 'einem Beerenzweig', blatt: 'einem bunten Blatt' }[g.item as 'blume']} auf dich.`
   const j = onThisDay(moments(w, S.activity, S.now), S.now); if (j) return `Heute vor ${j.y === 1 ? 'einem Jahr' : `${j.y} Jahren`}: ${j.m.title}.`
-  if (t?.both) return `${n} freut sich. Ihr wart heute beide unterwegs.`; if (f && f.pet !== id && mark('fund') !== S.me + day) return `${petName(w.pets[f.pet])} hat etwas gefunden.`; if (y?.both && new Date(S.now).getHours() < 13) return `${n} weiß noch: Gestern wart ihr beide unterwegs.`
+  if (t?.both) return `${n} freut sich. ${N < 2 ? 'Du warst heute schon unterwegs' : `Ihr wart heute ${N === 2 ? 'beide' : 'zusammen'} unterwegs`}.`; if (f && f.pet !== id && mark('fund') !== S.me + day) return `${petName(w.pets[f.pet])} hat etwas gefunden.`; if (y?.both && new Date(S.now).getHours() < 13) return `${n} weiß noch: Gestern ${N < 2 ? 'warst du viel' : `wart ihr ${N === 2 ? 'beide' : 'zusammen'}`} unterwegs.`
   const fr = friendOf(w, p), k = Math.floor(S.now / 432e5) % 3; return k === 0 && fr ? `${n} ist am liebsten bei ${petName(fr)}.` : k === 1 ? `${n} ${habitOf(p)}.` : ''
 }
 export function Home({ go, pet }: { go: Go; pet: string }) {
@@ -78,7 +78,7 @@ export function Home({ go, pet }: { go: Go; pet: string }) {
         {!p.name && p.origin === 'geburt' ? <button class="pill light wide" onClick={() => go('animals', p.id)}>Jungtier benennen</button> : null}
         <div><div class="row sp sm" style={{ marginBottom: 7 }}><span>{o ? (SP[p.species].birth === 'traechtig' ? 'Nachwuchs unterwegs' : 'Das Gelege wird warm gehalten') : g.next ? `Wächst zu: ${GAME.stages[g.to].name}` : 'Lernt weiter dazu'}</span><span class="num soft">{Math.floor((o ? ges : g.frac) * 100)} %</span></div><Ticks v={o ? ges : g.frac} /></div>
         <div class="three">
-          <button style={{ textAlign: 'left' }} onClick={() => go('activity')}><span class="soft xs">Heute gemeinsam</span><p class="fig serif num">{today >= 1e7 ? short(today) : nf(today)}</p><span class="soft xs">Life Points</span></button>
+          <button style={{ textAlign: 'left' }} onClick={() => go('activity')}><span class="soft xs">{activeMembers(w).length > 1 ? 'Heute gemeinsam' : 'Heute'}</span><p class="fig serif num">{today >= 1e7 ? short(today) : nf(today)}</p><span class="soft xs">Life Points</span></button>
           <div><span class="soft xs">Meilenstein</span><p class="fig serif num">{nx ? short(nx.at) : 'alle'}</p><span class="soft xs">{nx ? `noch ${short(nx.at - S.total)}` : 'erreicht'}</span></div>
           <div><span class="soft xs">Zuletzt</span>{last.length ? <><p class="fig serif">{CARE[last[0][0]]}</p><span class="soft xs">von {who(last[0][1].by)}, {ago(last[0][1].at, S.now)}</span></> : <p class="sm">Noch nichts</p>}</div>
         </div>
@@ -103,7 +103,7 @@ function PlaySheet({ pet, close }: { pet: string; close: () => void }) {
   return <Sheet title="Zusammen spielen" close={close}><p class="soft sm">Spielzeug kaufst du einmal, danach gehört es euch.</p><div class="grid3">{toys.map(t => { const has = owned(t.id) || (t.id === 'ball' && owned('garn')); return <button class="tile mid" disabled={!has && S.total < t.unlock} onClick={() => { if (!has && !spend(t.price, 'buy', { item: t.id, n: 1 })) return; close(); stage.startPlay(t.play as Play) }}><ItemPic id={t.id} />{PLAY_NAMES[t.play as Play]}<span class="soft xs">{has ? (p.plays > 4 && t.play === p.favPlay ? 'Am liebsten' : 'Bereit') : S.total < t.unlock ? `ab ${short(t.unlock)}` : `${nf(t.price)} LP`}</span></button> })}</div></Sheet>
 }
 function NoteSheet({ close }: { close: () => void }) {
-  const [t, s] = useState(''), other = activeMembers(S.world).find(m => m.id !== S.me)
-  return <Sheet title="Zettel hinterlassen" close={close}><p class="soft sm">Hängt in der Landschaft, bis {other?.name ?? 'dein Lieblingsmensch'} ihn abnimmt.</p><textarea class="f" rows={3} maxLength={200} value={t} onInput={e => s(e.currentTarget.value)} placeholder="Bin gleich zurück" aria-label="Text" /><button class="pill light wide" disabled={!t.trim()} onClick={() => { if (dispatch('note', { text: t.trim() })) { toast('Zettel hängt.'); close() } }}>Aufhängen</button></Sheet>
+  const [t, s] = useState(''), rest = activeMembers(S.world).filter(m => m.id !== S.me)
+  return <Sheet title="Zettel hinterlassen" close={close}><p class="soft sm">Hängt in der Landschaft, bis {rest.length === 1 ? rest[0].name : rest.length ? 'ihn jemand von euch' : 'jemand dazukommt und'} {rest.length === 1 || !rest.length ? 'ihn abnimmt' : 'abnimmt'}.</p><textarea class="f" rows={3} maxLength={200} value={t} onInput={e => s(e.currentTarget.value)} placeholder="Bin gleich zurück" aria-label="Text" /><button class="pill light wide" disabled={!t.trim()} onClick={() => { if (dispatch('note', { text: t.trim() })) { toast('Zettel hängt.'); close() } }}>Aufhängen</button></Sheet>
 }
 void IT; void allFinds

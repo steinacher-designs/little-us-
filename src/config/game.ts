@@ -3,6 +3,7 @@
  * Beide Geräte müssen dieselbe Konfiguration (= dieselbe App-Version) nutzen.
  */
 export const GAME = {
+  maxMembers: 6,                                  // Personen je Welt, wie in der Datenbank (max_members)
   /** Life Points sind Wachstum UND Währung: gesammelte LP lassen Tiere wachsen (nie weniger), das Guthaben ist ausgebbar. */
   startLP: 12_000,
   priceScale: 100,            // Listenpreise in items/species/habitats × diesen Faktor = LP

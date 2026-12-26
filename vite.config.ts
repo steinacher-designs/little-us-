@@ -17,6 +17,7 @@ const pwa = (): Plugin => ({
 const preview = (): Plugin => ({ name: 'little-us-vorschau', transformIndexHtml: h => h.replace(/<!--pwa-->[\s\S]*<!--\/pwa-->/, '') })
 // `--mode demo` baut eine einzelne HTML-Datei ohne Service Worker (Vorschau). Der normale Build ist die PWA.
 export default defineConfig(({ mode }) => ({
+  define: { __VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version), __BUILT__: JSON.stringify(new Date().toISOString()) },
   base: './', plugins: [preact(), ...(mode === 'demo' ? [preview(), viteSingleFile()] : [pwa()])],
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', target: ['es2022', 'safari16.4'], cssTarget: 'safari16.4', chunkSizeWarningLimit: 1500, copyPublicDir: mode !== 'demo' },
 }))

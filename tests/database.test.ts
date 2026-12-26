@@ -13,13 +13,13 @@ beforeAll(async () => {
     create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]); create table storage.objects(bucket_id text, name text); alter table storage.objects enable row level security; grant all on storage.objects to authenticated;
     create function storage.foldername(n text) returns text[] language sql immutable as $$ select (string_to_array(n,'/'))[1:array_length(string_to_array(n,'/'),1)-1] $$; create publication supabase_realtime;
     insert into auth.users values ('${A}'),('${B}'),('${C}')`)
-  for (const f of ['0001_init', '0002_realtime_storage']) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+  for (const f of ['0001_init', '0002_realtime_storage', '0003_mehrere_welten']) await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   world = (await as<{ w: string }>(A, 'select create_world() w'))[0].w; code = (await as<{ c: string }>(A, 'select create_invite() c'))[0].c
 })
 describe('Datenbank', () => {
-  it('Einladung verbindet genau zwei Personen und gilt einmal', async () => {
+  it('Einladung über die alte App-Version verbindet Personen und gilt einmal', async () => {
     expect(code).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/); expect((await as<{ w: string | null }>(B, `select join_world('FALSCH') w`))[0].w).toBeNull()
-    expect((await as<{ w: string }>(B, 'select join_world($1) w', [code.toLowerCase()]))[0].w).toBe(world); expect((await as<{ w: string | null }>(C, 'select join_world($1) w', [code]))[0].w).toBeNull(); await expect(as(A, 'select create_invite()')).rejects.toThrow(/WELT_VOLL/)
+    expect((await as<{ w: string }>(B, 'select join_world($1) w', [code.toLowerCase()]))[0].w).toBe(world); expect((await as<{ w: string | null }>(C, 'select join_world($1) w', [code]))[0].w).toBeNull()
   })
   it('begrenzt Rateversuche', async () => { for (let i = 0; i < 9; i++) await as(C, `select join_world('X')`); await expect(as(C, `select join_world('X')`)).rejects.toThrow(/ZU_VIELE/) })
   it('Ereignisse: doppelte ID zählt einmal, Reihenfolge ist lückenlos', async () => { await ev(A, 'e1'); await ev(B, 'e2'); await ev(A, 'e1'); await ev(B, 'e3'); expect((await as(B, 'select id, seq::int from events order by seq'))).toEqual([{ id: 'e1', seq: 1 }, { id: 'e2', seq: 2 }, { id: 'e3', seq: 3 }]) })

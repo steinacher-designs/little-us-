@@ -7,7 +7,7 @@ import { addDays, dayKey, dayStart, weekKey } from '../engine/rng'
 import { Bars, Sheet, Ticks, date, dur, km, nf, short, Slider } from './kit'
 import { I, SportIcon } from './icons'
 import type { Go } from './app'
-const COL = ['#f1efe7', '#9dbccb']
+const COL = ['#f1efe7', '#9dbccb', '#d8c69c', '#93ad86', '#b9abc9', '#7da39c']
 type Bar = { label: string; full: string; v: number[] }
 
 function Chart({ bars, names, unit, goal }: { bars: Bar[]; names: string[]; unit: string; goal?: number }) {
@@ -45,8 +45,8 @@ export function ActivityPage({ go }: { go: Go }) {
   return <div class="page">
     <div class="glass seg" role="tablist">{(['tag', 'woche', 'monat', 'gesamt'] as Range[]).map(k => <button role="tab" aria-selected={r === k} class={r === k ? 'on' : ''} onClick={() => { setR(k); setBack(0) }}>{{ tag: 'Tag', woche: 'Woche', monat: 'Monat', gesamt: 'Gesamt' }[k]}</button>)}</div>
     <div class="row sp" style={{ padding: '0 4px' }}>{r !== 'gesamt' ? <button class="round glass" aria-label="Früher" onClick={() => setBack(back + 1)}><I n="back" /></button> : <span style={{ height: 44 }} />}<h1 class="h1" style={{ fontSize: 21 }}>{title}</h1>{r !== 'gesamt' ? <button class="round glass" aria-label="Später" disabled={!back} onClick={() => setBack(back - 1)}><I n="next" /></button> : <span />}</div>
-    {r === 'tag' && <div class="grid2 dials">{ms.map((m, i) => <Dial name={names[i]} v={lpOf(A, m.id, days[0])} goal={m.goal} c={COL[i]} />)}{ms.length < 2 && <button class="glass panel soft" onClick={() => go('profile')}>Lade die zweite Person ein</button>}</div>}
-    <div class="glass seg scrollx">{[null, ...ms.map(m => m.id)].map((id, i) => <button class={person === id ? 'on' : ''} aria-pressed={person === id} onClick={() => setP(id)}>{id ? names[i - 1] : 'Gemeinsam'}</button>)}</div>
+    {r === 'tag' && <div class="grid2 dials">{ms.map((m, i) => <Dial name={names[i]} v={lpOf(A, m.id, days[0])} goal={m.goal} c={COL[i]} />)}{ms.length < 2 && <button class="glass panel soft" onClick={() => go('profile')}>Zusammen spielen? Lade jemanden ein</button>}</div>}
+    {ms.length > 1 && <div class="glass seg scrollx">{[null, ...ms.map(m => m.id)].map((id, i) => <button class={person === id ? 'on' : ''} aria-pressed={person === id} onClick={() => setP(id)}>{id ? names[i - 1] : 'Gemeinsam'}</button>)}</div>}
     <div class="glass panel grid2" style={{ rowGap: 14 }}>{[['Life Points', nf(T.lp)], ['Schritte', nf(T.st)], ['Trainingsdauer', dur(T.min)], ['Distanz im Training', km(T.dist)]].map(([a, b]) => <div><span class="soft xs">{a}</span><p class="serif fig num">{b}</p></div>)}</div>
     <div class="glass panel">{hasH ? <Chart bars={bars} names={names} unit={unit} goal={goal} /> : <p class="soft sm">Für diesen Tag gibt es kein Stundenprofil. Es erscheint, wenn der Kurzbefehl nach Stunde gruppiert.</p>}</div>
     <div class="glass panel"><div class="row sp"><h2 class="h2">Sportarten</h2><button class="pill light" onClick={() => setAdd(true)}><I n="plus" s={16} />Eintragen</button></div>

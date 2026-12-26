@@ -87,3 +87,12 @@ npm run build:demo       # einzelne HTML-Datei ohne Backend
 End-to-End: `node tests/mock-supabase.mjs` starten, mit `VITE_SUPABASE_URL=http://localhost:5300 VITE_SUPABASE_ANON_KEY=test` bauen, `dist/` auf Port 5210 ausliefern, dann `python3 tests/e2e_paar.py` und `tests/e2e_spiel.py` (benötigen Playwright und Pillow).
 
 Schrift: DM Sans (SIL Open Font License, `src/assets/DMSans-OFL.txt`).
+
+## Mehrere Welten, Android und Updates (Version 1.1)
+
+- **Allein oder zusammen:** Eine Welt hat ein bis sechs Personen, ein Konto kann in bis zu acht Welten sein. Schritte gehören zur Person und zählen in jeder ihrer Welten. Datenbank: `supabase/migrations/0003_mehrere_welten.sql` (rein ergänzend, ältere App-Versionen laufen weiter).
+- **Updates:** Der Service Worker lädt neue Versionen im Hintergrund. Die App zeigt dann „Neue Version bereit“, im Profil gibt es „Nach Updates suchen“.
+- **Mitzählen:** `src/engine/steps.ts` zählt über den Bewegungssensor, nur bei offener App und eingeschaltetem Display.
+- **Android-App:** `android/` ist eine kleine native Hülle um die Website. Sie liest Tagesschritte aus Health Connect (ab Android 14, dorthin schreibt Samsung Health) und den Schrittsensor. Bauen mit `android/build.sh`, Ergebnis `public/little-us.apk`. Der Signaturschlüssel liegt bewusst nicht im Repository.
+- Pro Tag gilt immer der höchste Wert einer Quelle, Quellen werden nie addiert.
+- **Tests:** `npm test`, dazu `tests/e2e_paar.py`, `tests/e2e_welten.py` und `tests/e2e_spiel.py`.

@@ -1,29 +1,32 @@
 /**
  * Zentraler Zustand. Zwei streng getrennte Räume:
- *   cloud  – echte Welt zu zweit (Supabase). Nur Apple Health (über Kurzbefehle) und als manuell markierte Einträge.
+ *   cloud  – echte Welten (Supabase), allein oder mit bis zu sechs Personen. Nur echte Schritte: Health, Handysensor, manuell Eingetragenes.
  *   test   – Testwelt auf diesem Gerät mit simulierter Aktivität. Wird nie hochgeladen.
  */
 import { GAME } from '../config/game'
 import { apply, emptyWorld } from '../engine/reducer'
 import { buildActivity, type Activity } from '../engine/activity'
 import { weatherAt } from '../engine/story'
-import { balance, due, worldTotal } from '../engine/sim'
+import { activeMembers, balance, due, worldTotal } from '../engine/sim'
 import { addDays, dayKey, uid } from '../engine/rng'
 import type { EventData, EventType, GameEvent, StepDay, Workout, World } from '../engine/types'
 import type { Season } from '../art/flora'
 import type { Weather } from '../art/scene'
 import { db } from './db'
-import { configured, remote, type HealthStatus } from './remote'
+import { configured, remote, type HealthStatus, type WorldInfo } from './remote'
 
 export interface Settings { weather: boolean; place: string; lat: number | null; lon: number | null; early: boolean; notify: { partner: boolean; birth: boolean; daily: boolean }; push: boolean; pet: string | null; motion: boolean; panel: boolean | null }
 const DEFAULTS: Settings = { weather: false, place: '', lat: null, lon: null, early: true, notify: { partner: true, birth: true, daily: false }, push: false, pet: null, motion: true, panel: null }
 export interface State {
   ready: boolean; mode: 'none' | 'test' | 'cloud'; me: string; worldId: string | null; world: World; activity: Activity; total: number; balance: number
   days: StepDay[]; workouts: Workout[]; pending: number; online: boolean; live: boolean; syncing: boolean; syncError: string | null; lastSync: number | null
-  settings: Settings; now: number; weather: Weather; env: { hour?: number; season?: Season; weather?: Weather }; toasts: { id: string; text: string }[]; health: HealthStatus | null
+  settings: Settings; now: number; weather: Weather; env: { hour?: number; season?: Season; weather?: Weather }; toasts: { id: string; text: string }[]; health: HealthStatus | null; worlds: WorldInfo[]; update: boolean
 }
-let confirmed = emptyWorld(), pending: GameEvent[] = [], lastSeq = 0, offset = 0, unsub: (() => void) | null = null, space = '', outbox: Record<string, Workout & { deleted?: boolean }> = {}, lines: string[] = [], actCursor: string | null = null
-export let S: State = { ready: false, mode: 'none', me: '', worldId: null, world: emptyWorld(), activity: {}, total: 0, balance: 0, days: [], workouts: [], pending: 0, online: typeof navigator === 'undefined' ? true : navigator.onLine, live: false, syncing: false, syncError: null, lastSync: null, settings: DEFAULTS, now: Date.now(), weather: 'klar', env: {}, toasts: [], health: null }
+let confirmed = emptyWorld(), pending: GameEvent[] = [], lastSeq = 0, offset = 0, unsub: (() => void) | null = null, space = '', outbox: Record<string, Workout & { deleted?: boolean }> = {}, lines: string[] = [], actCursor: string | null = null, who = '', loading = false
+let last: { name: string; goal: number } | null = null
+/** Name und Ziel aus der zuletzt offenen Welt, damit man sie in der nächsten nicht neu eintippt */
+export const lastProfile = () => last
+export let S: State = { ready: false, mode: 'none', me: '', worldId: null, world: emptyWorld(), activity: {}, total: 0, balance: 0, days: [], workouts: [], pending: 0, online: typeof navigator === 'undefined' ? true : navigator.onLine, live: false, syncing: false, syncError: null, lastSync: null, settings: DEFAULTS, now: Date.now(), weather: 'klar', env: {}, toasts: [], health: null, worlds: [], update: false }
 const subs = new Set<() => void>()
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()) }
@@ -39,7 +42,7 @@ function rebuild(p: Partial<State> = {}) {
 const persist = (e: GameEvent[]) => db.putEvents(space, e).catch(() => set({ syncError: 'Der lokale Speicher ist voll oder gesperrt.' }))
 
 export function dispatch<T extends EventType>(type: T, data: EventData[T], id = uid()): boolean {
-  if (S.mode === 'none') return false
+  if (S.mode === 'none' || loading) return false
   const e = { id, type, at: now(), by: S.me, data } as GameEvent
   const probe = apply(structuredClone(S.world), e), why = probe.rejected.find(r => r.id === id)
   if (why) { toast(why.reason); return false }
@@ -53,7 +56,7 @@ export function spend<T extends EventType>(price: number, type: T, data: EventDa
   return dispatch(type, data)
 }
 function runDue() {
-  if (S.mode === 'none' || !S.world.members[S.me]) return
+  if (S.mode === 'none' || loading || !S.world.members[S.me]) return
   for (let i = 0; i < 4; i++) {
     const ev = due(S.world, S.activity, now(), S.me); if (!ev.length) return
     for (const e of ev) if (S.mode === 'test') { e.seq = ++lastSeq; apply(confirmed, e) } else if (!pending.some(p => p.id === e.id)) pending.push(e)
@@ -63,7 +66,7 @@ function runDue() {
 }
 
 // ───────── Aktivität ─────────
-const saveAct = () => Promise.all([db.set(space + ':days', S.days), db.set(space + ':workouts', S.workouts), db.set(space + ':act', { outbox, lines, actCursor })]).catch(() => {})
+const saveAct = () => Promise.all([db.set(space + ':days', S.days), db.set(space + ':workouts', S.workouts), db.set(space + ':act', { outbox, lines, actCursor, who })]).catch(() => {})
 function mergeActivity(days: StepDay[], ws: Workout[], gone: string[] = []) {
   const D = new Map(S.days.map(d => [d.user + d.day, d])); for (const d of days) D.set(d.user + d.day, d)
   const W = new Map(S.workouts.map(w => [w.user + w.id, w])); for (const w of ws) W.set(w.user + w.id, w)
@@ -107,6 +110,16 @@ export function addSteps(day: string, steps: number) {
   else mergeActivity([{ user: S.me, day, steps: Math.max(old?.steps ?? 0, steps), hours: old?.hours }], [])
   toast(old && old.steps >= steps ? 'Es ist schon ein höherer Wert vorhanden.' : 'Schritte gespeichert.')
 }
+/** Vom Handy gezählte Tageswerte. Je Quelle gilt immer nur der höchste Stand eines Tages, Quellen werden nie addiert. */
+export function addCounted(days: [string, number][], source: string) {
+  const out: StepDay[] = []
+  for (const [day, n] of days) {
+    if (!(n > 0)) continue; const old = S.days.find(d => d.user === S.me && d.day === day), v = Math.min(200_000, Math.round(n)), head = `S|${day}|`, tail = `|${source}`
+    if (S.mode === 'cloud') lines = [...lines.filter(l => !(l.startsWith(head) && l.endsWith(tail))), head + v + tail]
+    if (!old || old.steps < v) out.push({ user: S.me, day, steps: v, hours: old?.hours })
+  }
+  mergeActivity(out, []); if (S.mode === 'cloud') queueSync(900)
+}
 /** Ergebnistext des Kurzbefehls aus der Zwischenablage übernehmen (Alternative ohne Automation) */
 export async function pasteHealth(text: string) { const r = await remote.ingest(text); queueSync(0); return r }
 export async function loadHealthStatus() { if (S.mode !== 'cloud') return; try { set({ health: await remote.healthStatus() }) } catch { /* offline: letzter Stand bleibt */ } }
@@ -128,26 +141,28 @@ export async function enablePush(on: boolean) {
 let timer: ReturnType<typeof setTimeout> | undefined, busy = false, again = false, fails = 0
 export function queueSync(ms = 250) { clearTimeout(timer); timer = setTimeout(() => void sync(), ms) }
 export async function sync() {
-  if (S.mode !== 'cloud' || !S.worldId) return
+  if (S.mode !== 'cloud' || !S.worldId || loading) return
   if (busy) { again = true; return }
   busy = true; const w = S.worldId, sp = space; set({ syncing: true })
   try {
     for (const k of await db.keys(sp + ':up:')) { const b = await db.get<Blob>(k); if (b) await remote.uploadPhoto(k.slice((sp + ':up:').length), b); await db.del(k) }
+    if (sp !== space) return
     const news = pending.find(e => e.type === 'chat' || e.type === 'gift' || e.type === 'note' || e.type === 'birth')?.type
-    if (pending.length) await remote.push(w, [...pending])
-    if (news && configured) void remote.notify(news === 'birth' ? 'birth' : 'partner').catch(() => {})
+    if (pending.length) { await remote.push(w, [...pending]); if (sp !== space) return }
+    if (news && configured) void remote.notify(news === 'birth' ? 'birth' : 'partner', w).catch(() => {})
     const got = await remote.pull(w, lastSeq); if (sp !== space) return
     if (got.length) {
       const before = new Set(confirmed.rejected.map(r => r.id)); for (const e of got) apply(confirmed, e)
-      lastSeq = got.at(-1)!.seq!; const ids = new Set(got.map(e => e.id)); pending = pending.filter(e => !ids.has(e.id)); await persist(got); await db.set(sp + ':seq', lastSeq)
+      lastSeq = got.at(-1)!.seq!; const ids = new Set(got.map(e => e.id)); pending = pending.filter(e => !ids.has(e.id)); const seq = lastSeq; await db.putEvents(sp, got).catch(() => set({ syncError: 'Der lokale Speicher ist voll oder gesperrt.' })); await db.set(sp + ':seq', seq); if (sp !== space) return
       for (const r of confirmed.rejected) if (!before.has(r.id) && got.some(e => e.id === r.id && e.by === S.me && !/^(ms|st|birth):/.test(e.id))) toast(r.reason)
     }
     if (S.workouts.some(x => x.source === 'Simulation')) throw new Error('Simulierte Daten in echter Welt')   // Sicherheitsnetz
-    if (lines.length) { const l = [...lines]; await remote.ingest(l.join('\n')); lines = lines.slice(l.length) }
-    if (Object.keys(outbox).length) { const ob = { ...outbox }; await remote.saveWorkouts(Object.values(ob)); for (const k in ob) if (outbox[k] === ob[k]) delete outbox[k] }
-    const a = await remote.pullActivity(actCursor); if (sp !== space) return; actCursor = a.cursor; mergeActivity(a.days.filter(d => !(d.user === S.me && lines.some(l => l.includes(d.day)))), a.workouts.filter(x => !outbox[x.id]), a.gone)
-    fails = 0; set({ syncError: null, lastSync: Date.now() }); rebuild()
-  } catch (e) { fails++; set({ syncError: S.online ? String((e as Error).message ?? e) : null }); queueSync(Math.min(300_000, 4000 * 2 ** Math.min(fails, 6))) }
+    if (lines.length) { const l = [...lines]; await remote.ingest(l.join('\n')); if (sp !== space) return; lines = lines.filter(x => !l.includes(x)) }
+    if (Object.keys(outbox).length) { const ob = { ...outbox }; await remote.saveWorkouts(Object.values(ob)); if (sp !== space) return; for (const k in ob) if (outbox[k] === ob[k]) delete outbox[k] }
+    const users = [...new Set([S.me, ...activeMembers(confirmed).map(m => m.id)])].sort(), key = users.join(), a = await remote.pullActivity(key === who ? actCursor : null, users); if (sp !== space) return; actCursor = a.cursor; who = key;   // kommt jemand dazu, einmal alles holen
+    mergeActivity(a.days.filter(d => !(d.user === S.me && lines.some(l => l.includes(d.day)))), a.workouts.filter(x => !outbox[x.id]), a.gone)
+    fails = 0; set({ syncError: null, lastSync: Date.now() }); rebuild(); if (Date.now() - worldsAt > 6e4 || !S.worlds.length) await loadWorlds()
+  } catch (e) { if (sp !== space) return; fails++; set({ syncError: S.online ? String((e as Error).message ?? e) : null }); queueSync(Math.min(300_000, 4000 * 2 ** Math.min(fails, 6))) }
   finally { busy = false; set({ syncing: false }); if (again) { again = false; queueSync() } }
 }
 
@@ -157,7 +172,7 @@ async function load(sp: string) {
   const ev = await db.events<GameEvent>(sp).catch(() => [] as GameEvent[])
   const done = ev.filter(e => e.seq).sort((a, b) => a.seq! - b.seq!); for (const e of done) apply(confirmed, e); lastSeq = done.at(-1)?.seq ?? 0; pending = ev.filter(e => !e.seq).sort((a, b) => a.at - b.at)
   offset = sp === 'test' ? (await db.get<number>('test:offset').catch(() => 0)) ?? 0 : 0
-  const act = await db.get<{ outbox: typeof outbox; lines: string[]; actCursor: string | null }>(sp + ':act').catch(() => undefined); outbox = act?.outbox ?? {}; lines = act?.lines ?? []; actCursor = act?.actCursor ?? null
+  const act = await db.get<{ outbox: typeof outbox; lines: string[]; actCursor: string | null; who?: string }>(sp + ':act').catch(() => undefined); outbox = act?.outbox ?? {}; lines = act?.lines ?? []; actCursor = act?.actCursor ?? null; who = act?.who ?? ''
   const st = await db.get<Settings>(sp + ':settings').catch(() => undefined)
   return { days: (await db.get<StepDay[]>(sp + ':days').catch(() => [])) ?? [], workouts: (await db.get<Workout[]>(sp + ':workouts').catch(() => [])) ?? [], settings: { ...DEFAULTS, ...st, notify: { ...DEFAULTS.notify, ...st?.notify } } }
 }
@@ -168,19 +183,48 @@ export async function openTest(seed?: () => void) {
 /** In der Testwelt zwischen beiden Personen wechseln */
 export const playAs = (id: string) => { if (S.mode === 'test') set({ me: id }) }
 export async function openCloud(worldId: string, me: string) {
-  unsub?.(); const d = await load('w' + worldId + me); void db.set('mode', 'cloud'); void db.set('cloud', { worldId, me })
-  rebuild({ mode: 'cloud', me, worldId, ...d, env: {}, health: null })
+  if (loading) return
+  loading = true; clearTimeout(timer); const booting = !S.ready, m0 = S.world.members[S.me]; if (S.mode === 'cloud' && m0) last = { name: m0.name, goal: m0.goal }
+  // noch nicht gesendete eigene Aktivität gehört zur Person, nicht zur Welt: sie wandert mit
+  const old = space, carry = S.mode === 'cloud' && S.me === me && old !== 'w' + worldId + me ? { lines, outbox } : null
+  try {
+    if (!booting) set({ ready: false }); unsub?.(); unsub = null; const d = await load('w' + worldId + me); await db.set('mode', 'cloud').catch(() => {}); await db.set('cloud', { worldId, me }).catch(() => {})
+    const worlds = await db.get<WorldInfo[]>('worlds:' + me).catch(() => undefined) ?? []
+    if (carry && (carry.lines.length || Object.keys(carry.outbox).length)) { lines = [...carry.lines, ...lines]; outbox = { ...carry.outbox, ...outbox }; await db.set(space + ':act', { outbox, lines, actCursor, who }).catch(() => {}); const o = await db.get<object>(old + ':act').catch(() => undefined); await db.set(old + ':act', { ...o, outbox: {}, lines: [] }).catch(() => {}) }
+    worldsAt = 0; rebuild({ mode: 'cloud', me, worldId, ...d, env: {}, health: null, lastSync: null, syncError: null, worlds, ...(booting ? {} : { ready: true }) })
+  } finally { loading = false; if (!booting && !S.ready) set({ ready: true }) }
   unsub = remote.subscribe(worldId, () => queueSync(80), live => { set({ live }); if (live) queueSync(80) })
   void sync().then(() => { runDue(); void loadHealthStatus(); void backup() })
 }
-export async function closeWorld() { unsub?.(); unsub = null; space = ''; confirmed = emptyWorld(); pending = []; offset = 0; await db.set('mode', 'none'); rebuild({ mode: 'none', me: '', worldId: null, days: [], workouts: [], env: {} }) }
+// ───────── Welten ─────────
+let worldsAt = 0
+export async function loadWorlds() {
+  if (S.mode !== 'cloud') return; const me = S.me, id = S.worldId, L = await remote.worlds(me); if (S.me !== me || S.mode !== 'cloud') return
+  worldsAt = Date.now(); set({ worlds: L }); void db.set('worlds:' + me, L).catch(() => {})
+  if (id === S.worldId && !loading && !L.some(w => w.id === id)) { toast('Du bist in dieser Welt nicht mehr dabei.'); if (L[0]) await openCloud(L[0].id, me); else await closeWorld() }   // auf einem anderen Gerät verlassen
+}
+export async function switchWorld(id: string) { if (id !== S.worldId) await openCloud(id, S.me) }
+export async function newWorld() { await openCloud(await remote.createWorld(), S.me) }
+export async function joinWorld(code: string) { const id = await remote.join(code); if (!id) throw new Error('Dieser Code ist ungültig oder abgelaufen.'); if (id === S.worldId) toast('In dieser Welt bist du schon.'); else await openCloud(id, S.me) }
+/** Eigene Life Points in einer Welt; sie bleiben den Tieren als anonyme Summe erhalten */
+async function myShare(id: string): Promise<number | null> {
+  const w = id === S.worldId ? S.world : (await remote.pull(id, 0)).reduce(apply, emptyWorld()), m = w.members[S.me]; if (!m || m.left) return null
+  const a = id === S.worldId ? S.activity : buildActivity(S.days.filter(d => d.user === S.me), S.workouts.filter(x => x.user === S.me), w.retags); return Object.values(a[S.me] ?? {}).filter(d => d.day >= dayKey(m.joinedAt)).reduce((t, d) => t + Math.max(0, d.lp), 0)
+}
+async function sayGoodbye(id: string) { const lp = await myShare(id); if (lp != null) await remote.push(id, [{ id: `leave:${S.me}:${uid()}`, type: 'leave', at: Date.now(), by: S.me, data: { lp } }]) }
+export async function leaveWorld() {
+  const id = S.worldId!, me = S.me, sp = space; await sync(); if (S.syncError || S.pending) throw new Error('Bitte zuerst eine Internetverbindung herstellen.')
+  await sayGoodbye(id); await remote.leave(id); const rest = S.worlds.filter(w => w.id !== id); await db.set('worlds:' + me, rest).catch(() => {})
+  if (rest[0]) await openCloud(rest[0].id, me); else { await db.del('cloud'); await closeWorld() } await db.wipe(sp)
+}
+export async function closeWorld() { unsub?.(); unsub = null; space = ''; confirmed = emptyWorld(); pending = []; offset = 0; await db.set('mode', 'none'); rebuild({ mode: 'none', me: '', worldId: null, days: [], workouts: [], env: {}, worlds: [], health: null }) }
 export async function resetTest() { await db.wipe('test'); await closeWorld() }
 export async function logout() { if (S.settings.push) await enablePush(false).catch(() => {}); await remote.signOut(); await db.del('cloud'); await closeWorld() }
 export async function deleteAccount() {
-  const mine = Object.values(S.activity[S.me] ?? {}).filter(d => d.day >= dayKey(S.world.members[S.me]?.joinedAt ?? 0)).reduce((t, d) => t + d.lp, 0), sp = space
-  await sync(); if (S.syncError) throw new Error('Bitte zuerst eine Internetverbindung herstellen.')
-  await remote.push(S.worldId!, [{ id: 'leave:' + S.me, type: 'leave', at: Date.now(), by: S.me, data: { lp: mine } }])   // nur eine anonyme Summe bleibt, damit kein Tier schrumpft
-  await remote.deleteAccount(S.worldId, S.me); await db.wipe(sp); await db.del('cloud'); await closeWorld()
+  const me = S.me; await sync(); if (S.syncError) throw new Error('Bitte zuerst eine Internetverbindung herstellen.')
+  await loadWorlds(); const all = S.worlds.map(w => w.id)
+  for (const id of all) await sayGoodbye(id)                                              // nur eine anonyme Summe bleibt, damit kein Tier schrumpft
+  await remote.deleteAccount(all, me); for (const id of all) await db.wipe('w' + id + me); await db.del('worlds:' + me); await db.del('cloud'); await closeWorld()
 }
 export const saveSettings = (p: Partial<Settings>) => {
   const settings = { ...S.settings, ...p }; set({ settings }); void db.set(space + ':settings', settings)
@@ -225,6 +269,7 @@ export async function loadWeather() {
 }
 
 let booted = false
+export const announceUpdate = () => { if (!S.update) set({ update: true }) }
 export async function boot() {
   if (booted) return; booted = true
   addEventListener('online', () => { set({ online: true }); queueSync() }); addEventListener('offline', () => set({ online: false, live: false }))

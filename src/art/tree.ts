@@ -10,17 +10,18 @@ const L: Record<string, string> = {
   P: '.08,1 .08,0 .75,.06 .88,.3 .7,.52 .08,.55', Q: '.5,0 .1,.25 .08,.7 .5,1 .92,.72 .9,.25 .5,0|.6,.7 1,1.06', R: '.08,1 .08,0 .75,.06 .85,.28 .7,.48 .08,.52|.4,.52 .95,1', S: '.88,.12 .5,0 .12,.2 .3,.45 .72,.55 .9,.8 .5,1 .08,.88', T: '.02,0 .98,0|.5,0 .5,1', U: '.08,0 .1,.75 .5,1 .9,.75 .92,0', V: '.02,0 .5,1 .98,0', W: '0,0 .25,1 .5,.35 .75,1 1,0', X: '.05,0 .95,1|.95,0 .05,1', Y: '.02,0 .5,.5 .98,0|.5,.5 .5,1', Z: '.05,0 .95,0 .05,1 .95,1',
 }
 const plain = (c: string) => c.normalize('NFD')[0]?.toUpperCase() ?? ''
-/** zwei Initialen, darunter ein kleines, von Hand geritztes Herz */
-export function carve(p: Part, x: number, y: number, h: number, ini: [string, string], wood = '#d8c6a4', cut = '#4b3a2a') {
+/** eure Initialen (eine bis sechs), darunter ein kleines, von Hand geritztes Herz */
+export function carve(p: Part, x: number, y: number, h: number, ini: string[], wood = '#d8c6a4', cut = '#4b3a2a') {
   const w = Math.max(1, h * .1), scratch = (q: Pt[], k = 1) => { p.line(q.map(([a, b]) => [a + h * .035, b + h * .04] as Pt), w * .7 * k, wood, { a: .8, dry: .3 }).line(q, w * k, cut, { dry: .35 }) }
-  ini.forEach((c, i) => { const cx = x + (i ? .22 : -1.0) * h, d = c && dots(c), g = L[plain(c)] ?? L.I; for (const s of g.split('|')) scratch(s.split(' ').map(q => { const [a, b] = q.split(',').map(Number); return [cx + a * h * .78, y + (b - 1) * h + (i ? h * .05 : 0)] as Pt })); if (d) for (const e of [.25, .55]) scratch([[cx + e * h * .78, y - h * 1.24], [cx + e * h * .78 + h * .05, y - h * 1.16]]) })
-  const H = h * .52, X = x, Y = y + h * .42; scratch([[X, Y + H * .92], [X - H * .5, Y + H * .4], [X - H * .56, Y + H * .1], [X - H * .3, Y - H * .06], [X - H * .02, Y + H * .24]], .85); scratch([[X + H * .03, Y + H * .2], [X + H * .33, Y - H * .1], [X + H * .55, Y + H * .12], [X + H * .46, Y + H * .44], [X + H * .05, Y + H * .98]], .85)
+  const N = ini.length, n1 = N > 3 ? Math.ceil(N / 2) : N, h0 = h, y0 = y; if (N > 2) h = h0 * (N === 3 ? .74 : .56)
+  ini.forEach((c, i) => { const row = N > 3 ? (i < n1 ? 0 : 1) : 0, cnt = row ? N - n1 : n1, k = row ? i - n1 : i, cx = N === 2 ? x + (i ? .22 : -1.0) * h : x + ((k - (cnt - 1) / 2) * 1.12 - .39) * h, y = N > 3 ? y0 - (row ? 0 : h * 1.44) : y0, d = c && dots(c), g = L[plain(c)] ?? L.I; for (const s of g.split('|')) scratch(s.split(' ').map(q => { const [a, b] = q.split(',').map(Number); return [cx + a * h * .78, y + (b - 1) * h + (i % 2 ? h * .05 : 0)] as Pt })); if (d) for (const e of [.25, .55]) scratch([[cx + e * h * .78, y - h * 1.24], [cx + e * h * .78 + h * .05, y - h * 1.16]]) })
+  h = h0; const H = h * .52, X = x, Y = y + h * .42; scratch([[X, Y + H * .92], [X - H * .5, Y + H * .4], [X - H * .56, Y + H * .1], [X - H * .3, Y - H * .06], [X - H * .02, Y + H * .24]], .85); scratch([[X + H * .03, Y + H * .2], [X + H * .33, Y - H * .1], [X + H * .55, Y + H * .12], [X + H * .46, Y + H * .44], [X + H * .05, Y + H * .98]], .85)
 }
 const dots = (c: string) => /[ÄÖÜ]/i.test(c)
 /** Astscheibe mit einem Ring je gemeinsamem Jahr */
 export function ringDisc(p: Part, x: number, y: number, r: number, n: number) { p.blob(ell(x, y, r * 1.16, r * 1.1, 11), '#5d4a38', { rough: r * .05 }).blob(ell(x, y, r, r * .95, 11), '#d9c39c', { rough: r * .04 }); for (let i = 1; i <= Math.min(n, 24); i++) { const q = r * .92 * i / (Math.min(n, 24) + .6); p.line([...ell(x, y, q, q * .94, 12), [x, y - q * .94]], Math.max(.7, r * (n > 8 ? .035 : .055)), i === n ? '#8a5f3c' : '#a98660', { dry: .3, a: .95 }) } p.blob(ell(x, y, r * .07, r * .07, 5), '#7c5a3c', { rough: .2 }) }
 
-export interface TreeLook { size: number; season: Season; snow: boolean; ini: [string, string]; rings: number }
+export interface TreeLook { size: number; season: Season; snow: boolean; ini: string[]; rings: number }
 export function paintTree(p: Part, o: TreeLook) {
   const r = rng('unserbaum'), S = o.size, H = 300 * S, tw = 9 + 33 * Math.pow(S, 1.25), top = -H * .4, bark = '#77604a', tips: { x: number; y: number; q: number; f: number }[] = [], segs: { a: Pt; b: Pt; w: number }[] = [], n = S < .5 ? 3 : 4
   const grow = (x: number, y: number, a: number, l: number, w: number, d: number, f: number) => { const b: Pt = [x + Math.cos(a) * l, y + Math.sin(a) * l], m: Pt = [(x + b[0]) / 2 + r.range(-.08, .08) * l, (y + b[1]) / 2 + r.range(-.05, .05) * l]; segs.push({ a: [x, y], b, w }); p.line([[x, y], m, b], w, shade(bark, d % 2 ? .06 : -.03), { dry: .35 }); if (!d) { tips.push({ x: b[0], y: b[1], q: r(), f }); return } const c = d === n - 1 ? 3 : 2; for (let i = 0; i < c; i++) grow(b[0], b[1], a + (i - (c - 1) / 2) * r.range(.62, .82) + r.range(-.12, .12) + (a + 1.57) * -.12, l * r.range(.66, .82), Math.max(1.2, w * .64), d - 1, f + i * .31) ; if (d < n - 1) tips.push({ x: b[0], y: b[1], q: r(), f: f + .5 }) }
@@ -45,7 +46,7 @@ export function paintTree(p: Part, o: TreeLook) {
 const cache = new Map<string, Part>()
 export function treeSprite(o: TreeLook, px = 1.6): Part { const s = Math.round(o.size * 50) / 50, k = [s, o.season, o.snow, o.ini.join(), o.rings, px > 1.7 ? 2 : 1].join('|'); let p = cache.get(k); if (!p) { p = new Part('baum', 0, 0, rng('rinde')); p.tone = c => c[0] === '#' ? mix(grade(c), c, .3) : c; paintTree(p, { ...o, size: s }); p.bake(Math.min(2.4, px)); if (cache.size > 10) cache.delete(cache.keys().next().value!); cache.set(k, p) } return p }
 /** Nahaufnahme der Rinde mit Initialen und Jahresringen */
-export function barkSprite(ini: [string, string], rings: number): HTMLCanvasElement {
+export function barkSprite(ini: string[], rings: number): HTMLCanvasElement {
   const p = new Part('rinde', 0, 0, rng('nah')), W = 340, Hh = 170, b = '#7d6650'; p.tone = c => c[0] === '#' ? mix(grade(c), c, .3) : c; p.blob([[-20, -20], [W / 2, -20], [W + 20, -20], [W + 20, Hh / 2], [W + 20, Hh + 20], [W / 2, Hh + 20], [-20, Hh + 20], [-20, Hh / 2]], b, { rough: 0, dry: 0 }); const r = rng('borke'); for (let i = 0; i < 230; i++) { const x = r() * W, y = r() * Hh, l = r.range(14, 46); p.line([[x, y], [x + r.range(-3, 3), y + l * .5], [x + r.range(-2, 2), y + l]], r.range(1, 3.6), shade(b, r.chance(.6) ? r.range(-.34, -.1) : r.range(.08, .3)), { a: .75 }) }
   p.blob(ell(rings ? 122 : 170, 84, 84, 60, 14), mix(b, '#b89c78', .55), { rough: 5, a: .62 }); carve(p, rings ? 122 : 170, 88, 50, ini); if (rings) ringDisc(p, 262, 84, 42, rings); const c = canvas(W * 2, Hh * 2), x = c.getContext('2d')!; x.scale(2, 2); p.paint(x); return c
 }

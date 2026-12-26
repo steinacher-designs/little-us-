@@ -1,12 +1,12 @@
 """Zwei getrennte Konten in zwei Browsern gegen die echte Datenbanklogik. Start: node tests/mock-supabase.mjs + Vite mit passender .env"""
-import datetime, json, re, urllib.request
+import datetime, json, os, re, urllib.request
 from playwright.sync_api import sync_playwright
-U='http://localhost:5210/'
+U=os.environ.get('U','http://localhost:5210/')
 def ok(n,c): print(('OK   ' if c else 'FEHL ')+n); assert c,n
 with sync_playwright() as pw:
     b=pw.chromium.launch(); errs=[]
     def person(n):
-        c=b.new_context(viewport={'width':390,'height':844},has_touch=True); p=c.new_page(); p.on('pageerror',lambda e:errs.append(n+str(e))); p.goto(U); p.click('text=Zu zweit starten'); p.fill('[name=email]',n+'@test.at'); p.fill('[name=password]','sehr-geheim-123'); p.click('text=Weiter'); p.wait_for_selector('text=Neue Welt anlegen'); return c,p
+        c=b.new_context(viewport={'width':390,'height':844},has_touch=True); p=c.new_page(); p.on('pageerror',lambda e:errs.append(n+str(e))); p.goto(U); p.click('text="Starten"'); p.fill('[name=email]',n+'@test.at'); p.fill('[name=password]','sehr-geheim-123'); p.click('text=Weiter'); p.wait_for_selector('text=Neue Welt anlegen'); return c,p
     ca,a=person('lea'); a.click('text=Neue Welt anlegen'); a.wait_for_selector('text=Wer bist du?'); a.fill('.on-foot input.f','Lea'); a.click('text=Weiter'); a.click('.card >> nth=0'); a.fill('.sheet input.f','Mika'); a.click('text=Aufnehmen'); a.wait_for_selector('.arrival button',timeout=30000); a.click('.arrival button'); a.wait_for_selector('.nav'); ok('Lea legt Welt und Tier an',True)
     def menu(p,t): p.click('[aria-label=Menü]'); p.click(f'.menu >> text={t}')
     menu(a,'Profil'); a.click('text=Einladungscode erzeugen'); a.wait_for_selector('.code'); code=a.inner_text('.code'); ok('Einladungscode '+code,re.fullmatch(r'[A-Z2-9]{5}-[A-Z2-9]{5}',code))
@@ -26,5 +26,6 @@ with sync_playwright() as pw:
     a.click('.nav >> text=Chat'); a.click('[aria-label="Geschenk senden"]'); a.click('.sheet .tile >> nth=1'); a.click('text=Verpacken und senden'); a.wait_for_timeout(1200); sync(j); j.click('.nav >> text=Chat'); j.click('text=Auspacken'); j.wait_for_selector('text=ausgepackt'); ok('Geschenk ausgepackt',True)
     # Neu laden, Abmelden, Konto löschen
     a.reload(); a.wait_for_selector('.nav'); ok('Lea bleibt nach Neustart angemeldet',True)
-    menu(j,'Profil'); j.click('text=Konto und Daten löschen'); j.fill('.sheet input.f','löschen'); j.click('text=Endgültig löschen'); j.wait_for_selector('text=Zu zweit starten',timeout=15000); sync(a); a.click('.nav >> text=Zuhause'); ok('Nach Kontolöschung bleibt Mika bei Lea',a.is_visible('h1:has-text("Mika")')); menu(a,'Profil'); ok('Platz ist wieder frei',a.is_visible('text=Noch frei'))
+    menu(j,'Profil'); j.click('text=Konto und Daten löschen'); j.fill('.sheet input.f','löschen'); j.click('text=Endgültig löschen'); j.wait_for_selector('text="Starten"',timeout=15000); sync(a); a.click('.nav >> text=Zuhause'); ok('Nach Kontolöschung bleibt Mika bei Lea',a.is_visible('h1:has-text("Mika")')); menu(a,'Profil'); ok('Platz ist wieder frei',a.is_visible('text=Noch frei'))
+    a.wait_for_timeout(300)
     ok('keine Skriptfehler',not errs) if not errs else print(errs[:3]); b.close()

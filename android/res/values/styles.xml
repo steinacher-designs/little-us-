@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="salbei">#8B9D7F</color>
+  <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/salbei</item>
+    <item name="android:statusBarColor">@color/salbei</item>
+    <item name="android:navigationBarColor">@color/salbei</item>
+    <item name="android:colorAccent">#59684f</item>
+  </style>
+</resources>
